@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Biểu tượng Letterhold: lâu đài khối đá trên đảo cỏ, cờ có chữ L, khối chữ vàng phát sáng. Tự vẽ. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp" android:height="108dp"
+    android:viewportWidth="108" android:viewportHeight="108">
+    <path android:fillColor="#33FFE08A" android:pathData="M54,54m-36,0a36,36 0,1 1,72 0a36,36 0,1 1,-72 0" />
+    <!-- đảo cỏ isometric -->
+    <path android:fillColor="#3E8A3A" android:pathData="M54,62l28,12l-28,12l-28,-12z" />
+    <path android:fillColor="#2C6A2A" android:pathData="M26,74v5l28,12v-5z" />
+    <path android:fillColor="#1F4F1E" android:pathData="M82,74v5l-28,12v-5z" />
+    <!-- thân lâu đài -->
+    <path android:fillColor="#C9CED6" android:pathData="M36,48h36v26l-18,8l-18,-8z" />
+    <path android:fillColor="#9AA3AD" android:pathData="M54,56v26l18,-8v-26z" />
+    <!-- tháp góc -->
+    <path android:fillColor="#E3E7EC" android:pathData="M32,40h10v34h-10z" />
+    <path android:fillColor="#E3E7EC" android:pathData="M66,40h10v34h-10z" />
+    <path android:fillColor="#D9534F" android:pathData="M31,40l6,-9l6,9z" />
+    <path android:fillColor="#D9534F" android:pathData="M65,40l6,-9l6,9z" />
+    <!-- cổng -->
+    <path android:fillColor="#7A4E2A" android:pathData="M48,74v-10a6,6 0,0 1,12,0v10z" />
+    <!-- cột cờ + cờ chữ L -->
+    <path android:fillColor="#5A3A1E" android:pathData="M53,20h2v28h-2z" />
+    <path android:fillColor="#2F8BE6" android:pathData="M55,20h16l-4,6l4,6h-16z" />
+    <path android:fillColor="#FFFFFF" android:pathData="M59,22h3v7h5v3h-8z" />
+    <!-- khối chữ vàng -->
+    <path android:fillColor="#FFD54A" android:pathData="M20,30h12v12h-12z" />
+    <path android:fillColor="#B8860B" android:pathData="M23,33h2v6h5v2h-7z" />
+    <path android:fillColor="#FFB84A" android:pathData="M84,26l2,5l5,2l-5,2l-2,5l-2,-5l-5,-2l5,-2z" />
+</vector>

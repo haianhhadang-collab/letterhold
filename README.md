@@ -1,0 +1,37 @@
+# Letterhold – Thành Chữ
+
+Game 2,5D (nhìn chéo isometric) cho trẻ 7–11 tuổi học từ tiếng Anh. Bé đi khắp bản đồ gom chữ cái, ghép thành từ để mở khóa nguyên liệu, bản vẽ và công trình (FIRE → lửa cho lò nung, CASTLE → bản vẽ lâu đài…), xây thành, rồi giữ thành trước các đợt công thành khó dần. Tên, nhân vật, hình vẽ, nhạc đều tự làm; hình vẽ bằng code, nhạc và hiệu ứng tổng hợp bằng Web Audio, giọng đọc làm sẵn bằng giọng SAPI có trên Windows.
+
+## Chơi ngay
+- Bản web: https://haianhhadang-collab.github.io/letterhold/
+- Tải APK: https://github.com/haianhhadang-collab/letterhold/releases/latest
+- Mỗi lần đẩy lên `main`, GitHub Actions tự build APK (tab Actions → Artifacts) và cập nhật bản web.
+
+- Thiết kế: `GDD.md` (v0.2). Số liệu chuẩn: `www/js/data.js`. Hợp đồng giữa các module: `CONTRACT.md`. Quyết định và giả định: `QUYET-DINH.md`.
+
+## Chạy thử
+- `node letterhold/serve.js` → http://localhost:5220 (hoặc chọn `letterhold` trong `.claude/launch.json`).
+- Trang thử riêng: `/dev/audio-demo.html` (nhạc, hiệu ứng), `/dev/render-preview.html` (vẽ), `/dev/ui-preview.html` (giao diện).
+
+## Kiểm thử bằng node
+- `node letterhold/tools/test-mapgen.js` – sinh 10 map chiến dịch + 16 map Vô tận, kiểm liên thông, cổng, tài nguyên bắt buộc, chữ, kinh tế. `--ascii N` in map màn N.
+- `node letterhold/tools/test-siege.js` – các ca công thành.
+- `node letterhold/tools/test-play.js 1 10 --slow 0.6` – bot chơi tự động từng màn (đi chậm 60%, có lúc đứng nghỉ giống trẻ em) để kiểm cân bằng.
+
+## Bản Android (APK)
+- `letterhold/build-apk.ps1` (PowerShell) → `Letterhold.apk` ở thư mục gốc dự án. Script gắn tạm ổ ảo K:/A:/B:/E: vì đường dẫn có dấu tiếng Việt; cần Android SDK (`ANDROID_HOME`) và JDK 17.
+- Vỏ `android/` (gói `vn.edu.letterhold`, Android 8 trở lên): WebView chạy `www/` qua `https://appassets.androidplatform.net/`, luôn màn ngang, không xin quyền nào, chạy offline. Thư mục `www/dev/` không đưa vào APK.
+- Giọng đọc: tệp `www/voice/*.mp3` (56 tệp, ~176 KB, tạo bằng `tools/make-voice.ps1`); dự phòng `AndroidTTS` rồi `speechSynthesis`.
+
+## Cấu trúc mã (`www/js/`)
+| Tệp | Việc | Người viết |
+|---|---|---|
+| core.js | không gian tên, hằng số địa hình, bus, rng, noise | Claude |
+| data.js | mọi số liệu: từ, tài nguyên, công thức, công trình, địch, 10 màn, Vô tận | Claude (sửa theo phản biện GPT, Gemini) |
+| mapgen.js | sinh bản đồ theo cỡ và hình | GPT (codex) |
+| world.js | luật chơi: anh hùng, chữ, ghép từ, chế, xây, NPC, pha, điểm, lưu | Claude |
+| siege.js | công thành: lính, flow field, khí cụ, đạn, boss | subagent Claude |
+| render.js | vẽ isometric, atlas, hiệu ứng, bản đồ nhỏ | subagent Claude |
+| audio.js | nhạc nền, hiệu ứng, đọc to | Gemini (agy) |
+| ui.js, style.css | màn chính, HUD, các bảng, điều khiển | subagent Claude |
+| main.js | khởi động, vòng lặp | Claude |

@@ -1,0 +1,379 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Letterhold – Thử âm thanh (audio.js)</title>
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      padding: 16px;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: #1b2230;
+      color: #eef2f7;
+      line-height: 1.45;
+    }
+    h1 {
+      margin: 0 0 6px;
+      font-size: 22px;
+      color: #ffd97d;
+    }
+    p.sub {
+      margin: 0 0 16px;
+      color: #a9b6cc;
+      font-size: 14px;
+    }
+    .card {
+      background: #252f42;
+      border: 1px solid #364561;
+      border-radius: 10px;
+      padding: 14px 16px;
+      margin-bottom: 14px;
+    }
+    .card h2 {
+      margin: 0 0 10px;
+      font-size: 16px;
+      color: #9ed2ff;
+    }
+    .row {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      margin: -4px;
+    }
+    .row > * {
+      margin: 4px;
+    }
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(128px, 1fr));
+      grid-gap: 8px;
+    }
+    button {
+      cursor: pointer;
+      border: 1px solid #495d82;
+      background: #31405b;
+      color: #f4f7fb;
+      padding: 9px 12px;
+      border-radius: 8px;
+      font-size: 13px;
+      font-weight: 600;
+      transition: background 0.12s ease, transform 0.08s ease;
+    }
+    button:hover { background: #3e5275; }
+    button:active { transform: translateY(1px); }
+    button.primary { background: #2f7d5b; border-color: #44a87d; }
+    button.primary:hover { background: #37926b; }
+    button.warn { background: #9c5b24; border-color: #c97b38; }
+    button.warn:hover { background: #b46a2b; }
+    button.danger { background: #8e353a; border-color: #ba4d53; }
+    button.danger:hover { background: #a84046; }
+    button.active {
+      background: #d89b2b;
+      border-color: #ffd97d;
+      color: #1b2230;
+    }
+    .slider-wrap {
+      display: inline-flex;
+      align-items: center;
+      background: #1d2534;
+      border: 1px solid #364561;
+      border-radius: 8px;
+      padding: 6px 10px;
+      font-size: 13px;
+    }
+    .slider-wrap label {
+      margin-right: 8px;
+      min-width: 78px;
+    }
+    .slider-wrap input[type="range"] {
+      width: 110px;
+      margin-right: 8px;
+    }
+    .slider-wrap span {
+      min-width: 34px;
+      text-align: right;
+      color: #ffd97d;
+      font-variant-numeric: tabular-nums;
+    }
+    input[type="text"] {
+      background: #171e2b;
+      border: 1px solid #495d82;
+      color: #fff;
+      border-radius: 8px;
+      padding: 8px 10px;
+      font-size: 14px;
+      min-width: 200px;
+    }
+    #log {
+      background: #141a25;
+      border: 1px solid #303d56;
+      border-radius: 8px;
+      padding: 10px;
+      height: 120px;
+      overflow-y: auto;
+      font-family: Consolas, Menlo, monospace;
+      font-size: 12px;
+      color: #b8c7df;
+    }
+    .badge {
+      display: inline-block;
+      padding: 2px 8px;
+      border-radius: 99px;
+      background: #171e2b;
+      border: 1px solid #495d82;
+      font-size: 12px;
+      color: #ffd97d;
+    }
+  </style>
+</head>
+<body>
+  <h1>Letterhold – Bảng thử âm thanh</h1>
+  <p class="sub">
+    Nạp <code>../js/core.js</code> và <code>../js/audio.js</code>. Bấm bất kỳ nút nào để mở khóa Web Audio.
+    Nhạc hiện tại: <span id="cur-music" class="badge">null</span>
+  </p>
+
+  <div class="card">
+    <h2>Điều khiển chung &amp; Âm lượng</h2>
+    <div class="row">
+      <button id="btn-init" class="primary">init()</button>
+      <button id="btn-pause" class="warn">pauseAll()</button>
+      <button id="btn-resume" class="primary">resumeAll()</button>
+      <div class="slider-wrap">
+        <label for="vol-music">Nhạc nền</label>
+        <input id="vol-music" type="range" min="0" max="1" step="0.05" value="0.6">
+        <span id="val-music">0.60</span>
+      </div>
+      <div class="slider-wrap">
+        <label for="vol-sfx">Hiệu ứng</label>
+        <input id="vol-sfx" type="range" min="0" max="1" step="0.05" value="0.8">
+        <span id="val-sfx">0.80</span>
+      </div>
+      <div class="slider-wrap">
+        <label for="vol-voice">Giọng đọc</label>
+        <input id="vol-voice" type="range" min="0" max="1" step="0.05" value="1">
+        <span id="val-voice">1.00</span>
+      </div>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2>Nhạc nền – LH.audio.music(name)</h2>
+    <div id="music-grid" class="grid"></div>
+  </div>
+
+  <div class="card">
+    <h2>Hiệu ứng âm thanh – LH.audio.sfx(name, opts)</h2>
+    <div class="row" style="margin-bottom: 10px;">
+      <button id="btn-combo" class="primary">pickup combo (+1 bán cung: <span id="combo-num">0</span>)</button>
+      <button id="btn-combo-reset">Đặt lại combo</button>
+      <button id="btn-stress" class="warn">Xả 12 phát arrow trong 100ms (thử chống rè)</button>
+    </div>
+    <div id="sfx-grid" class="grid"></div>
+  </div>
+
+  <div class="card">
+    <h2>Đọc tiếng Anh – LH.audio.say(text)</h2>
+    <div class="row" style="margin-bottom: 8px;">
+      <input id="say-input" type="text" value="CASTLE" placeholder="Nhập chữ hoặc từ tiếng Anh...">
+      <button id="btn-say" class="primary">Đọc (say)</button>
+    </div>
+    <div id="say-presets" class="row"></div>
+  </div>
+
+  <div class="card">
+    <h2>Thử sự kiện qua LH.bus</h2>
+    <div id="bus-grid" class="row"></div>
+  </div>
+
+  <div class="card">
+    <h2>Nhật ký thao tác</h2>
+    <div id="log"></div>
+  </div>
+
+  <script src="../js/core.js"></script>
+  <script src="../js/audio.js"></script>
+  <script>
+    (function () {
+      "use strict";
+      LH.audio.init();
+
+      var logEl = document.getElementById("log");
+      var curMusicEl = document.getElementById("cur-music");
+      var comboNumEl = document.getElementById("combo-num");
+      var combo = 0;
+
+      function log(msg) {
+        var d = new Date();
+        var ts = (d.getHours() < 10 ? "0" : "") + d.getHours() + ":" +
+                 (d.getMinutes() < 10 ? "0" : "") + d.getMinutes() + ":" +
+                 (d.getSeconds() < 10 ? "0" : "") + d.getSeconds();
+        var line = document.createElement("div");
+        line.textContent = "[" + ts + "] " + msg;
+        logEl.insertBefore(line, logEl.firstChild);
+      }
+
+      // Điều khiển chung
+      document.getElementById("btn-init").addEventListener("click", function () {
+        LH.audio.init();
+        log("LH.audio.init()");
+      });
+      document.getElementById("btn-pause").addEventListener("click", function () {
+        LH.audio.pauseAll();
+        log("LH.audio.pauseAll()");
+      });
+      document.getElementById("btn-resume").addEventListener("click", function () {
+        LH.audio.resumeAll();
+        log("LH.audio.resumeAll()");
+      });
+
+      function bindVol(id, key, valId) {
+        var inp = document.getElementById(id);
+        var out = document.getElementById(valId);
+        inp.addEventListener("input", function () {
+          var v = parseFloat(inp.value);
+          out.textContent = v.toFixed(2);
+          var obj = {};
+          obj[key] = v;
+          LH.audio.setVolume(obj);
+        });
+      }
+      bindVol("vol-music", "music", "val-music");
+      bindVol("vol-sfx", "sfx", "val-sfx");
+      bindVol("vol-voice", "voice", "val-voice");
+
+      // Nút nhạc nền
+      var musicTracks = [
+        { id: "menu",  label: "menu (Êm)" },
+        { id: "build", label: "build (Vui tươi)" },
+        { id: "siege", label: "siege (Trống trận)" },
+        { id: "boss",  label: "boss (Căng thẳng)" },
+        { id: "win",   label: "win (Thắng 3-4s)" },
+        { id: "lose",  label: "lose (Thua 3-4s)" },
+        { id: null,    label: "Tắt nhạc (null)", cls: "danger" }
+      ];
+      var musicGrid = document.getElementById("music-grid");
+      var musicBtns = [];
+
+      function setMusicActive(id) {
+        curMusicEl.textContent = id === null ? "null" : id;
+        for (var i = 0; i < musicBtns.length; i++) {
+          var b = musicBtns[i];
+          if (b.dataset.track === String(id)) {
+            b.classList.add("active");
+          } else {
+            b.classList.remove("active");
+          }
+        }
+      }
+
+      for (var m = 0; m < musicTracks.length; m++) {
+        (function (item) {
+          var btn = document.createElement("button");
+          btn.textContent = item.label;
+          btn.dataset.track = String(item.id);
+          if (item.cls) btn.className = item.cls;
+          btn.addEventListener("click", function () {
+            LH.audio.music(item.id);
+            setMusicActive(item.id);
+            log("music(" + JSON.stringify(item.id) + ")");
+          });
+          musicGrid.appendChild(btn);
+          musicBtns.push(btn);
+        })(musicTracks[m]);
+      }
+
+      // Nút SFX
+      var sfxList = [
+        "pickup", "spell", "build", "craft", "click", "error", "coin",
+        "arrow", "stone", "fire", "bolt", "cannon", "rocket", "laser",
+        "explode", "hit", "enemyDie", "coreHit", "wave", "won", "lost",
+        "shout", "bell", "chest", "levelup"
+      ];
+      var sfxGrid = document.getElementById("sfx-grid");
+      for (var s = 0; s < sfxList.length; s++) {
+        (function (name) {
+          var btn = document.createElement("button");
+          btn.textContent = name;
+          btn.addEventListener("click", function () {
+            LH.audio.sfx(name);
+            log("sfx(\"" + name + "\")");
+          });
+          sfxGrid.appendChild(btn);
+        })(sfxList[s]);
+      }
+
+      document.getElementById("btn-combo").addEventListener("click", function () {
+        LH.audio.sfx("pickup", { combo: combo });
+        log("sfx(\"pickup\", { combo: " + combo + " })");
+        combo = (combo + 1) % 13;
+        comboNumEl.textContent = String(combo);
+      });
+      document.getElementById("btn-combo-reset").addEventListener("click", function () {
+        combo = 0;
+        comboNumEl.textContent = "0";
+      });
+      document.getElementById("btn-stress").addEventListener("click", function () {
+        for (var i = 0; i < 12; i++) {
+          LH.audio.sfx("arrow");
+        }
+        log("Gọi 12x sfx(\"arrow\") tức thì (giới hạn 6 tiếng / 100ms)");
+      });
+
+      // Giọng đọc say()
+      var sayInput = document.getElementById("say-input");
+      document.getElementById("btn-say").addEventListener("click", function () {
+        var txt = sayInput.value;
+        LH.audio.say(txt);
+        log("say(" + JSON.stringify(txt) + ")");
+      });
+      var saySamples = ["A", "E", "F", "R", "WOOD", "STONE", "TOWER", "CATAPULT", "CASTLE", "FORTRESS"];
+      var sayPresets = document.getElementById("say-presets");
+      for (var w = 0; w < saySamples.length; w++) {
+        (function (word) {
+          var btn = document.createElement("button");
+          btn.textContent = word;
+          btn.addEventListener("click", function () {
+            sayInput.value = word;
+            LH.audio.say(word);
+            log("say(\"" + word + "\")");
+          });
+          sayPresets.appendChild(btn);
+        })(saySamples[w]);
+      }
+
+      // Thử qua LH.bus
+      var busTests = [
+        { label: "bus: letter (A, combo 3)", fn: function () { LH.bus.emit("letter", { ch: "A", combo: 3 }); } },
+        { label: "bus: spell (TOWER)", fn: function () { LH.bus.emit("spell", { word: "TOWER" }); } },
+        { label: "bus: shoot (cannon)", fn: function () { LH.bus.emit("shoot", { kind: "cannon" }); } },
+        { label: "bus: hit x15 (giới hạn 8/s)", fn: function () { for (var i = 0; i < 15; i++) LH.bus.emit("hit", { dmg: 10 }); } },
+        { label: "bus: phase build", fn: function () { LH.state = { wave: 0, waveCount: 3, level: { waves: [[{ u: "grunt", n: 5 }]] } }; LH.bus.emit("phase", { phase: "build" }); setMusicActive("build"); } },
+        { label: "bus: phase siege", fn: function () { LH.state = { wave: 1, waveCount: 3, level: { waves: [[{ u: "grunt", n: 5 }], [{ u: "wolf", n: 5 }], [{ u: "boss1", n: 1 }]] } }; LH.bus.emit("phase", { phase: "siege" }); setMusicActive("siege"); } },
+        { label: "bus: phase siege (đợt Boss)", fn: function () { LH.state = { wave: 3, waveCount: 3, level: { waves: [[{ u: "grunt", n: 5 }], [{ u: "wolf", n: 5 }], [{ u: "boss1", n: 1 }]] } }; LH.bus.emit("phase", { phase: "siege" }); setMusicActive("boss"); } },
+        { label: "bus: wave + won", fn: function () { LH.bus.emit("wave", { n: 1, total: 3 }); } },
+        { label: "bus: upgrade → levelup", fn: function () { LH.bus.emit("upgrade", { id: 1, level: 2 }); } },
+        { label: "bus: chest", fn: function () { LH.bus.emit("chest", { x: 1, y: 1, letters: ["A"] }); } },
+        { label: "bus: bell", fn: function () { LH.bus.emit("bell", {}); } },
+        { label: "bus: shout", fn: function () { LH.bus.emit("shout", { x: 1, y: 1 }); } }
+      ];
+      var busGrid = document.getElementById("bus-grid");
+      for (var bt = 0; bt < busTests.length; bt++) {
+        (function (item) {
+          var btn = document.createElement("button");
+          btn.textContent = item.label;
+          btn.addEventListener("click", function () {
+            item.fn();
+            log(item.label);
+          });
+          busGrid.appendChild(btn);
+        })(busTests[bt]);
+      }
+
+      log("Sẵn sàng. Bấm một nút để bắt đầu phát âm thanh.");
+    })();
+  </script>
+</body>
+</html>

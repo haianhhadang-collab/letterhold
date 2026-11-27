@@ -1,0 +1,27 @@
+<!DOCTYPE html>
+<html lang="vi"><head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>UI preview – Letterhold</title>
+<link rel="stylesheet" href="../style.css">
+</head><body>
+<canvas id="game"></canvas>
+<div id="ui"></div>
+<script src="../js/core.js"></script>
+<script src="../js/data.js"></script>
+<script src="mock-world.js"></script>
+<script src="../js/ui.js"></script>
+<script>
+// Vòng lặp giả (main.js thật sẽ làm việc này)
+var last = performance.now();
+function loop(t) {
+  var dt = Math.min(0.05, (t - last) / 1000); last = t;
+  if (LH.ui.inGame()) { LH.world.update(dt); }
+  LH.render.draw(dt);
+  LH.ui.update(dt);
+  requestAnimationFrame(loop);
+}
+LH.render.init(document.getElementById("game"));
+requestAnimationFrame(loop);
+</script>
+</body></html>

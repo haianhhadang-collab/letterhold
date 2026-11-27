@@ -1,0 +1,36 @@
+# Sổ quyết định – Letterhold
+
+Ghi mọi quyết định và giả định của tổng đạo diễn (Claude) để người dùng đọc lại, không cần hỏi giữa chừng.
+
+## Giả định (chỗ prompt còn bỏ ngỏ)
+| # | Ngày | Nội dung | Lý do |
+|---|---|---|---|
+| G1 | 27/11/2026 | Người chơi: trẻ 7–11 tuổi học từ tiếng Anh; giao diện tiếng Việt, từ tiếng Anh in hoa, máy đọc to | Mọi game khác trong dự án `game học tập` đều cho trẻ học tiếng Anh |
+| G2 | 27/11/2026 | Nền tảng: bản web + APK Android, màn ngang | Giống các game cũ; bản đồ nhìn chéo cần màn rộng |
+| G3 | 27/11/2026 | Phong cách "dạng như logo": không có ảnh logo nên tự chọn phong cách sa bàn đồ chơi 2,5D (khối địa hình xếp tầng, màu tươi, bóng mềm), hình vẽ bằng code | Thiếu tư liệu; vẽ bằng code nên APK nhẹ, chạy offline |
+| G4 | 27/11/2026 | Tên game: **Letterhold – Thành Chữ**; thư mục `letterhold/`; gói Android `vn.edu.letterhold` | Tên tự đặt, không trùng game có sẵn |
+| G5 | 27/11/2026 | "Trong khi 2 bên công thành" = trong lúc hai bên giao chiến | Cách hiểu hợp ngữ cảnh nhất |
+| G6 | 27/11/2026 | Sản phẩm cuối: GDD + game web + APK; 10 màn chiến dịch trên đủ 4 cỡ map (50×50, 50×90, 60×60, 90×160) và 4 hình (vuông/chữ nhật, tròn, bình hành, không cố định) + chế độ Vô tận | Mặc định ghi trong prompt tổng đạo diễn |
+
+## Phân công
+| Việc | Giao cho | Người soát | Vì sao |
+|---|---|---|---|
+| GDD | Claude (Opus, tổng đạo diễn) | GPT (codex) soát cân bằng; Gemini (agy) soát khả năng làm và độ vui | Thiết kế hệ thống cần một tay giữ mạch; hai mô hình khác nhìn lỗi mà người viết không thấy |
+| Hợp đồng code, `data.js`, `world.js`, `main.js` | Claude (tổng đạo diễn) | subagent Claude + GPT | Lõi luật chơi gắn chặt với GDD |
+| `mapgen.js` (sinh bản đồ) | GPT qua codex | Claude | Thuật toán độc lập, kiểm được bằng script node |
+| `render.js` (vẽ isometric) | subagent Claude | Claude | Khối lượng lớn, tách riêng được |
+| `siege.js` (công thành) | subagent Claude | GPT | Khối lượng lớn, tách riêng được |
+| `ui.js` (giao diện, điều khiển) | subagent Claude | Claude | Khối lượng lớn, tách riêng được |
+| `audio.js` (nhạc, hiệu ứng tiếng) | Gemini qua agy | Claude | Việc độc lập, nhỏ, hợp để thử nguồn lực thứ ba |
+
+## Quyết định thiết kế
+- D1 (27/11): Từ nguyên tố phải tìm lại mỗi màn; bản vẽ giữ mãi (Thư viện bản vẽ). Cách này vừa tập lại từ ngắn vừa có tiến trình dài.
+- D2 (27/11): Trận đánh mô phỏng từng đơn vị; ĐPT/ĐTC dùng làm chỉ số hướng dẫn, điều kiện bật công thành, tính sao.
+- D3 (27/11): Anh hùng không bị đánh (giảm áp lực cho trẻ); bị địch vây thì đi chậm.
+- D4 (27/11): Ghép từ là một trò chơi nhỏ (chạm chữ theo đúng thứ tự); chạm sai không bị phạt.
+- D5 (27/11): Cân bằng theo bot chơi tự động (`tools/test-play.js`, anh hùng đi 60% tốc độ, có lúc đứng nghỉ): lõi Trại 700 máu (đề xuất của subagent siege); màn 5–10 có tài nguyên khởi đầu lớn hơn; đợt đầu màn 6, màn 8 nhẹ đi; sức mạnh địch tăng đều 273 → 424 → 896 → 1154 → 1664 → 1860 → 2146 → 2440 → 3264 → 5760. Bot thắng 9–10/10 màn mỗi lượt chạy.
+- D6 (27/11): Chống giằng co: lính đánh xa đứng ngoài tầm mọi tháp quá 25 giây mà không bị trúng đòn thì tiến sát vào tầm 3 (lỗi bot tìm ra: Máy Ném Đá Địch tầm 8 ném mãi, người chơi sửa mãi, đợt không bao giờ hết).
+- D7 (27/11): Nút "Sẵn sàng!" thưởng tối đa 3 chữ (trước đây 10 chữ ở đầu màn, bé bấm ngay là đủ chữ mà không cần đi tìm).
+- D8 (27/11): Thay emoji mới (🪵 🪨 🪤 🧱 🟫 🟧 🟡) bằng emoji cũ có sẵn trên Android 8 và Windows (🌲 ⛰ ⚠ 🏛 🏺 📦 ⚗ 🔲 ☄).
+- D9 (27/11): Giọng đọc làm sẵn 56 tệp MP3 bằng giọng Microsoft Zira (SAPI) + ffmpeg; TTS của máy chỉ là dự phòng.
+- D10 (27/11): Repo công khai `haianhhadang-collab/letterhold`, Pages bằng GitHub Actions (bỏ thư mục `www/dev`), bản phát hành v1.0 kèm APK build trên máy (ký khóa debug).
