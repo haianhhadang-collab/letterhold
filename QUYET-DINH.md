@@ -24,7 +24,7 @@ Ghi mọi quyết định và giả định của tổng đạo diễn (Claude) 
 | `audio.js` (nhạc, hiệu ứng tiếng) | Gemini qua agy | Claude | Việc độc lập, nhỏ, hợp để thử nguồn lực thứ ba |
 
 ## Quyết định thiết kế
-- D1 (27/11): Từ nguyên tố phải tìm lại mỗi màn; bản vẽ giữ mãi (Thư viện bản vẽ). Cách này vừa tập lại từ ngắn vừa có tiến trình dài.
+- D1 (27/11, sửa ở v0.2): Mọi từ đã ghép (nguyên tố lẫn bản vẽ) giữ mãi; mỗi màn có 2 Thẻ ôn tập để ghép lại từ cũ lấy thưởng. (Bản v0.1 bắt tìm lại từ nguyên tố mỗi màn; GPT và Gemini chỉ ra màn sau sẽ quá nặng, nên đổi.)
 - D2 (27/11): Trận đánh mô phỏng từng đơn vị; ĐPT/ĐTC dùng làm chỉ số hướng dẫn, điều kiện bật công thành, tính sao.
 - D3 (27/11): Anh hùng không bị đánh (giảm áp lực cho trẻ); bị địch vây thì đi chậm.
 - D4 (27/11): Ghép từ là một trò chơi nhỏ (chạm chữ theo đúng thứ tự); chạm sai không bị phạt.
