@@ -171,7 +171,8 @@
 
   function syncSettingsFromProfile() {
     if (LH.profile && LH.profile.settings) {
-      setVolume(LH.profile.settings);
+      var st = LH.profile.settings, m = !!st.muted;   // tôn trọng nút tắt tiếng (tổng đạo diễn thêm)
+      setVolume({ music: m ? 0 : st.music, sfx: m ? 0 : st.sfx, voice: (m || st.voice === false) ? 0 : 1 });
     }
   }
 

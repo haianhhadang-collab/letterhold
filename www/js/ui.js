@@ -227,12 +227,15 @@ function scrMain(m) {
   left.appendChild(el("div", "m-tag", "Nhặt chữ · Ghép từ · Xây thành · Giữ thành"));
   var right = el("div", "m-right");
   if (wcall("hasSave")) {
-    right.appendChild(btn("▶ Chơi tiếp", "go big", function () {
+    var si = wcall("saveInfo");
+    var cont = btn("▶ Chơi tiếp" + (si ? " · " + si.name : ""), "go big", function () {
       layers.menu.classList.add("hide");
       var r = wcall("load");
       if (r === false) { toastMsg("Không đọc được bản lưu.", "bad"); showMenu("main"); return; }
       pauseReasons = {}; resultShown = false; lastOpts = null; showHUD();
-    }));
+    });
+    right.appendChild(cont);
+    if (si && si.at) right.appendChild(el("div", "m-saved", "Đã lưu lúc " + fmtClock(si.at) + (si.wave ? " · đợt " + si.wave : "")));
   }
   right.appendChild(btn("🗺 Chiến dịch", "big", function () { showMenu("campaign"); }));
   right.appendChild(btn("♾ Vô tận", "big blue", function () { showMenu("endless"); }));
@@ -241,6 +244,11 @@ function scrMain(m) {
   row.appendChild(btn("⚙ Tùy chọn", "", function () { showMenu("options"); }));
   row.appendChild(btn("❓ Cách chơi", "", function () { showMenu("how"); }));
   right.appendChild(row);
+  var row3 = el("div", "m-small");
+  var sb = btn(soundIcon() + " Âm thanh", "", function () { toggleMute(); sb.textContent = soundIcon() + " Âm thanh"; });
+  row3.appendChild(sb);
+  if (canExitApp()) row3.appendChild(btn("🚪 Thoát game", "red", function () { saveProfile(); window.AndroidApp.exit(); }));
+  right.appendChild(row3);
   wrap.appendChild(left); wrap.appendChild(right); m.appendChild(wrap);
 }
 function scrCampaign(m) {
@@ -306,6 +314,32 @@ function scrWords(m) {
   });
   sc.appendChild(grid); m.appendChild(sc);
 }
+// ---------- Âm thanh: bật/tắt nhanh ----------
+function applySound() {
+  var st = P().settings, m = !!st.muted;
+  acall("setVolume", { music: m ? 0 : st.music, sfx: m ? 0 : st.sfx, voice: (m || st.voice === false) ? 0 : 1 });
+}
+function soundIcon() { return P().settings.muted ? "🔇" : "🔊"; }
+function toggleMute() {
+  var st = P().settings; st.muted = !st.muted; saveProfile(); applySound();
+  if (!st.muted) emit("click");
+  ui.toast(st.muted ? "Đã tắt âm thanh" : "Đã bật âm thanh", "info");
+  refreshSoundBtns();
+}
+function refreshSoundBtns() {
+  var list = document.querySelectorAll(".snd-btn");
+  for (var i = 0; i < list.length; i++) list[i].textContent = soundIcon();
+}
+ui.toggleMute = toggleMute; ui.applySound = applySound;
+function fmtClock(ms) { if (!ms) return ""; var d = new Date(ms), h = d.getHours(), m = d.getMinutes(); return (h < 10 ? "0" : "") + h + ":" + (m < 10 ? "0" : "") + m; }
+function saveNow(quiet) {
+  var r = wcall("save");
+  if (r && r.ok) { if (!quiet) ui.toast("💾 Đã lưu game lúc " + fmtClock(r.at), "good"); return true; }
+  if (!quiet) ui.toast("Không lưu được (màn đã kết thúc?)", "bad");
+  return false;
+}
+function canExitApp() { return !!(window.AndroidApp && typeof window.AndroidApp.exit === "function"); }
+
 function buildOptions(box, onChange) {
   var s = P().settings;
   function slider(label, key) {
@@ -314,7 +348,7 @@ function buildOptions(box, onChange) {
     var r = document.createElement("input"); r.type = "range"; r.min = 0; r.max = 100; r.value = Math.round(s[key] * 100);
     r.className = "slider";
     r.addEventListener("input", function () {
-      s[key] = r.value / 100; acall("setVolume", { music: s.music, sfx: s.sfx }); val.textContent = r.value + "%";
+      s[key] = r.value / 100; applySound(); val.textContent = r.value + "%";
     });
     r.addEventListener("change", function () { saveProfile(); if (key === "sfx") emit("click"); });
     var val = el("div", "oval", r.value + "%");
@@ -324,10 +358,16 @@ function buildOptions(box, onChange) {
   var row = el("div", "orow");
   row.appendChild(el("div", "olab", "🔊 Giọng đọc"));
   var t = btn(s.voice !== false ? "BẬT" : "TẮT", s.voice !== false ? "go chip" : "chip", function () {
-    s.voice = !(s.voice !== false); saveProfile(); t.textContent = s.voice ? "BẬT" : "TẮT"; t.className = "btn " + (s.voice ? "go chip" : "chip");
+    s.voice = !(s.voice !== false); saveProfile(); applySound(); t.textContent = s.voice ? "BẬT" : "TẮT"; t.className = "btn " + (s.voice ? "go chip" : "chip");
     if (s.voice) acall("say", "HELLO");
   });
   row.appendChild(t); box.appendChild(row);
+  var row2 = el("div", "orow");
+  row2.appendChild(el("div", "olab", "🔇 Tắt hết âm thanh"));
+  var t2 = btn(s.muted ? "ĐANG TẮT" : "KHÔNG", s.muted ? "red chip" : "chip", function () {
+    toggleMute(); t2.textContent = P().settings.muted ? "ĐANG TẮT" : "KHÔNG"; t2.className = "btn " + (P().settings.muted ? "red chip" : "chip");
+  });
+  row2.appendChild(t2); box.appendChild(row2);
 }
 function scrOptions(m) {
   m.appendChild(shead("Tùy chọn"));
@@ -372,8 +412,10 @@ ui.inGame = function () { return mode === "game"; };
 ui.startGame = startGame;
 function toMenu() {
   var s = S();
-  if (s && mode === "game" && s.phase !== "won" && s.phase !== "lost") wcall("save");
-  closePanel(true); stopPlacing(); showMenu("main");
+  var saved = false;
+  if (s && mode === "game" && s.phase !== "won" && s.phase !== "lost") saved = saveNow(true);
+  closePanel(true); stopPlacing(); acall("resumeAll"); showMenu("main");
+  if (saved) ui.toast("💾 Đã lưu. Bấm Chơi tiếp để chơi tiếp màn này.", "good");
 }
 function introCard(opts) {
   var s = S(); if (!s) return;
@@ -419,7 +461,8 @@ function buildDom() {
         '<div class="timer"></div>' +
         '<div class="tb-grow"><div class="bar grow"><i></i><b></b></div></div>' +
         '<button class="btn go" id="readyBtn"></button>' +
-        '<button class="btn round" id="pauseBtn">⏸</button>' +
+        '<button class="btn round snd-btn" id="sndBtn" title="Bật/tắt âm thanh (M)"></button>' +
+        '<button class="btn round" id="pauseBtn" title="Tạm dừng (P)">⏸</button>' +
       '</div>' +
       '<div id="resBar"></div>' +
       '<div id="pinned" class="hide"></div>' +
@@ -452,6 +495,7 @@ function buildDom() {
 
   on(hud.ready, function () { if (hud.readyMode === "ready") wcall("ready"); else if (hud.readyMode === "call") wcall("callWave"); dirty = true; });
   on(hud.pause, function () { openPause(); });
+  hud.snd = $("sndBtn"); hud.snd.textContent = soundIcon(); on(hud.snd, function () { toggleMute(); });
   on(hud.home, function () { wcall("heroHome"); });
   on(hud.miniToggle, function () {
     hud.miniWrap.classList.toggle("collapsed");
@@ -646,17 +690,24 @@ function openPause() {
   if (mode !== "game" || !S()) return;
   if (panel && panel.kind === "pause") return;
   setPause("pause", true);
+  acall("pauseAll");
   openPanel("pause", {
     title: "⏸ Tạm dừng", cls: "narrow",
-    onClose: function () { setPause("pause", false); },
+    onClose: function () { setPause("pause", false); acall("resumeAll"); },
     render: function (b) {
       if (panel && panel.sub === "options") { buildOptions(b); b.appendChild(btn("‹ Quay lại", "", function () { panel.sub = null; renderPanel(); })); return; }
-      var col = el("div", "vcol");
-      col.appendChild(btn("▶ Tiếp tục", "go big", function () { closePanel(); }));
+      var st0 = S(), over = st0 && (st0.phase === "won" || st0.phase === "lost");
+      var col = el("div", "pgrid");
+      var bt = btn("▶ Tiếp tục", "go big wide", function () { closePanel(); }); col.appendChild(bt);
+      var sv = btn("💾 Lưu game", "blue big", function () { if (saveNow()) { renderPanel(); } });
+      if (over) sv.disabled = true;
+      col.appendChild(sv);
+      col.appendChild(btn((P().settings.muted ? "🔇 Âm thanh: TẮT" : "🔊 Âm thanh: BẬT"), "big", function () { toggleMute(); renderPanel(); }));
       col.appendChild(btn("↻ Chơi lại", "big", function () { if (lastOpts) startGame(lastOpts); else if (S() && S().level) startGame({ mode: "campaign", levelIndex: levelIndex() }); }));
       col.appendChild(btn("⚙ Tùy chọn", "big", function () { panel.sub = "options"; renderPanel(); }));
-      var st = S(); if (st && st.mode === "campaign" && st.levelIndex === 0 && st.guideOff) col.appendChild(btn("🧭 Bật lại hướng dẫn", "big blue", function () { wcall("guideOn"); closePanel(); }));
-      col.appendChild(btn("🏠 Về màn chính", "big red", function () { toMenu(); }));
+      var st = S(); if (st && st.mode === "campaign" && st.levelIndex === 0 && st.guideOff) col.appendChild(btn("🧭 Bật lại hướng dẫn", "big blue wide", function () { wcall("guideOn"); closePanel(); }));
+      col.appendChild(btn("🚪 Lưu và thoát ra màn chính", "big red wide", function () { toMenu(); }));
+      col.appendChild(el("div", "note center wide", (st0 && st0.savedAt ? "Lưu gần nhất lúc " + fmtClock(st0.savedAt) + ". " : "") + "Game tự lưu khi ghép từ, hết đợt, nâng cấp và khi thoát."));
       b.appendChild(col);
     }
   });
@@ -1391,6 +1442,8 @@ function onKey(e) {
   var tg = e.target; if (tg && (tg.tagName === "INPUT" || tg.tagName === "TEXTAREA")) return;
   var k = e.key.length === 1 ? e.key.toLowerCase() : e.key;
   if (k === "Escape") { e.preventDefault(); if (!window.__back()) { /* màn chính: không làm gì */ } return; }
+  if (k === "m") { toggleMute(); return; }
+  if (k === "p" && mode === "game" && S()) { if (panel && panel.kind === "pause") closePanel(); else if (!panel) openPause(); return; }
   if (mode !== "game" || !S()) return;
   if (k === " " || e.code === "Space") { e.preventDefault(); if (!panel) wcall("heroShout"); return; }
   if (k === "b") { if (panel && panel.kind === "build") closePanel(); else if (!panel || panel.closable) openBuild(); return; }

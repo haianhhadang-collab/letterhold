@@ -70,6 +70,7 @@ public class MainActivity extends Activity {
         });
         web.setWebChromeClient(new WebChromeClient());
         web.addJavascriptInterface(new TtsBridge(), "AndroidTTS");
+        web.addJavascriptInterface(new AppBridge(), "AndroidApp");
         setContentView(web);
         hideBars();
         web.loadUrl("https://" + HOST + "/www/index.html");
@@ -121,6 +122,14 @@ public class MainActivity extends Activity {
         @JavascriptInterface
         public boolean ready() {
             return ttsReady;
+        }
+    }
+
+    // ---------- Thoát app (nút "Thoát game" ở màn chính) ----------
+    public class AppBridge {
+        @JavascriptInterface
+        public void exit() {
+            runOnUiThread(() -> finishAndRemoveTask());
         }
     }
 

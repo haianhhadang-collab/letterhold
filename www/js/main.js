@@ -6,7 +6,7 @@
 
   function boot() {
     if (LH.audio && LH.audio.init) LH.audio.init();
-    if (LH.audio && LH.audio.setVolume) LH.audio.setVolume(LH.profile.settings);
+    if (LH.ui && LH.ui.applySound) LH.ui.applySound(); else if (LH.audio && LH.audio.setVolume) LH.audio.setVolume(LH.profile.settings);
     if (LH.render && LH.render.init) LH.render.init(canvas);
     if (LH.ui && LH.ui.init) LH.ui.init();
     window.addEventListener("resize", function () { if (LH.render && LH.render.resize) LH.render.resize(); });

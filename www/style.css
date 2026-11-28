@@ -371,3 +371,12 @@ body {
   #guide { font-size: 12.5px; line-height: 1.25; padding: 3px 4px 3px 6px; }
   #guide .g-step { font-size: 11px; }
 }
+
+/* Lưu, âm thanh, thoát (bản 1.2) */
+.m-saved { text-align: center; font-size: 13px; font-weight: 700; color: #4a2f17; margin: -4px 0 8px; text-shadow: 0 1px 0 rgba(255,255,255,.6); }
+.note.center { text-align: center; font-size: 12.5px; margin: 2px 0 6px; }
+#sndBtn { margin-left: 8px; width: 44px; height: 44px; min-width: 44px; min-height: 44px; font-size: 18px; box-shadow: 0 3px 0 var(--wood-d); }
+.pgrid { display: grid; grid-template-columns: 1fr 1fr; grid-gap: 8px; }
+.pgrid .btn { width: 100%; margin: 0; }
+.pgrid .wide { grid-column: 1 / span 2; }
+@media (max-height: 430px) { .pgrid .btn.big { font-size: 15px; padding: 6px 8px; min-height: 40px; } .pgrid { grid-gap: 6px; } }

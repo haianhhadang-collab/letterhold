@@ -1041,7 +1041,7 @@
     var s = S(); if (!s || s.result) return;
     var m = s.map;
     var data = {
-      v: 1, mode: s.mode, levelIndex: s.levelIndex, endless: s.endlessSpec, t: s.t,
+      v: 1, mode: s.mode, levelIndex: s.levelIndex, endless: s.endlessSpec, t: s.t, savedAt: Date.now(), levelName: s.level.name,
       phase: s.phase, buildLeft: s.buildLeft, wave: s.wave, inv: s.inv, done: s.done, pinned: s.pinned, coreLevel: s.coreLevel, coreHp: s.core.hp,
       review: s.levelWords.review, warnedByMpt: s.warnedByMpt, placed: s.placed,
       hero: { x: s.hero.x, y: s.hero.y },
@@ -1055,6 +1055,13 @@
     };
     LH.store.set("save", data);
     saveProfile();
+    s.savedAt = data.savedAt;
+    return { ok: true, at: data.savedAt };
+  };
+  // thông tin bản lưu cho nút "Chơi tiếp"
+  W.saveInfo = function () {
+    var d = LH.store.get("save", null); if (!d) return null;
+    return { mode: d.mode, levelIndex: d.levelIndex, name: d.levelName || (d.mode === "endless" ? "Vô tận" : "Màn " + (d.levelIndex + 1)), at: d.savedAt || 0, phase: d.phase, wave: d.wave || 0 };
   };
   W.hasSave = function () { return !!LH.store.get("save", null); };
   W.clearSave = function () { LH.store.set("save", null); };

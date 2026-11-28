@@ -12,6 +12,12 @@ Game 2,5D (nhìn chéo isometric) cho trẻ 7–11 tuổi học từ tiếng Anh
 ## Hướng dẫn trong màn 1 (bản 1.1)
 Màn 1 có khung hướng dẫn 9 bước ở đáy màn: nhặt chữ W O O D → ghép ở Sổ từ → chặt cây → nhặt và ghép STONE → đập đá → nhặt và ghép TOWER → xây 3 tháp canh quanh thành → bấm Sẵn sàng → về thành, Hô xung phong và sửa thành khi công thành. Mỗi bước có mũi tên vàng chỉ chỗ cần đi (mũi tên ở mép màn khi chỗ đó ngoài màn hình) và nút cần bấm nhấp nháy; bước tự chuyển khi bé làm xong. Nút ✕ tắt hướng dẫn, bật lại trong bảng Tạm dừng. Mã: `computeGuide()` trong `www/js/world.js`, khung `#guide` trong `ui.js`, mũi tên trong `render.js`.
 
+## Tạm dừng, lưu, thoát, âm thanh (bản 1.2)
+- **Tạm dừng:** nút ⏸ trên thanh trên (phím P, Esc, nút Back trên Android). Bảng Tạm dừng: Tiếp tục, 💾 Lưu game (báo giờ lưu), 🔊/🔇 Âm thanh, Chơi lại, Tùy chọn, 🚪 Lưu và thoát ra màn chính. Tạm dừng thì thế giới đứng yên và nhạc dừng.
+- **Lưu:** ngoài nút Lưu, game tự lưu khi ghép từ, hết đợt, nâng cấp, thoát ra màn chính, ẩn app. Màn chính hiện "▶ Chơi tiếp · tên màn" kèm giờ lưu.
+- **Âm thanh:** nút 🔊/🔇 trên thanh trên và ở màn chính (phím M) tắt hết nhạc, hiệu ứng, giọng đọc; nhớ qua các lần mở. Tùy chọn vẫn có thanh âm lượng nhạc, hiệu ứng và công tắc giọng đọc.
+- **Thoát game:** bản Android có nút 🚪 Thoát game ở màn chính (cầu nối `AndroidApp.exit()` trong `MainActivity`); bản web không có nút này.
+
 ## Chạy thử
 - `node letterhold/serve.js` → http://localhost:5220 (hoặc chọn `letterhold` trong `.claude/launch.json`).
 - Trang thử riêng: `/dev/audio-demo.html` (nhạc, hiệu ứng), `/dev/render-preview.html` (vẽ), `/dev/ui-preview.html` (giao diện).
