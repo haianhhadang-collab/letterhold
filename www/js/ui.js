@@ -423,6 +423,7 @@ function buildDom() {
       '</div>' +
       '<div id="resBar"></div>' +
       '<div id="pinned" class="hide"></div>' +
+      '<div id="guide" class="hide"><b class="g-step"></b><span class="g-text"></span><button class="btn round sm g-x" title="Tắt hướng dẫn">✕</button></div>' +
       '<div id="intel" class="hide"></div>' +
       '<div id="bl">' +
         '<div id="miniWrap"><canvas id="mini"></canvas><button class="btn round sm" id="miniToggle">▾</button></div>' +
@@ -445,6 +446,8 @@ function buildDom() {
   hud.res = $("resBar"); hud.pinned = $("pinned"); hud.intel = $("intel"); hud.letters = $("lettersBar"); hud.actions = $("actions");
   hud.mini = $("mini"); hud.miniWrap = $("miniWrap"); hud.miniToggle = $("miniToggle"); hud.home = $("homeBtn"); hud.homeRing = hud.home.querySelector(".ring");
   hud.hint = $("placeHint"); hud.confirm = $("placeConfirm");
+  hud.guide = $("guide"); hud.gStep = hud.guide.querySelector(".g-step"); hud.gText = hud.guide.querySelector(".g-text"); hud.gKey = ""; hud.gBtn = null;
+  on(hud.guide.querySelector(".g-x"), function () { wcall("guideOff"); dirty = true; });
   hud.resEls = {}; hud.letEls = {}; hud.readyMode = "";
 
   on(hud.ready, function () { if (hud.readyMode === "ready") wcall("ready"); else if (hud.readyMode === "call") wcall("callWave"); dirty = true; });
@@ -505,8 +508,22 @@ function drawMini() {
   g.clearRect(0, 0, c.width, c.height);
   rcall("drawMinimap", g, c.width, c.height);
 }
+function updateGuide(s) {
+  var g = s.guide, key = g ? g.step + "|" + g.text + "|" + g.button : "";
+  if (key === hud.gKey) return;
+  hud.gKey = key;
+  setShow(hud.guide, !!g);
+  if (hud.gBtn) { hud.gBtn.classList.remove("guide-pulse"); hud.gBtn = null; }
+  if (!g) return;
+  hud.gStep.textContent = "Bước " + g.step + "/" + g.total;
+  hud.gText.textContent = g.text;
+  var map = { bWords: hud.bWords, bBuild: hud.bBuild, bShout: hud.bShout, ready: hud.ready, home: hud.home };
+  var b = g.button ? map[g.button] : null;
+  if (b) { b.classList.add("guide-pulse"); hud.gBtn = b; }
+}
 function updateHud(s) {
   if (!s) return;
+  updateGuide(s);
   var core = s.core, hp = core ? core.hp : 0, mhp = core ? core.maxHp : 1, ph = s.phase;
   setW(hud.hpFill, 100 * hp / (mhp || 1)); setText(hud.hpTxt, Math.ceil(hp) + "/" + Math.ceil(mhp));
   setCls(hud.hpFill.parentNode, "low", hp / (mhp || 1) < 0.35);
@@ -638,6 +655,7 @@ function openPause() {
       col.appendChild(btn("▶ Tiếp tục", "go big", function () { closePanel(); }));
       col.appendChild(btn("↻ Chơi lại", "big", function () { if (lastOpts) startGame(lastOpts); else if (S() && S().level) startGame({ mode: "campaign", levelIndex: levelIndex() }); }));
       col.appendChild(btn("⚙ Tùy chọn", "big", function () { panel.sub = "options"; renderPanel(); }));
+      var st = S(); if (st && st.mode === "campaign" && st.levelIndex === 0 && st.guideOff) col.appendChild(btn("🧭 Bật lại hướng dẫn", "big blue", function () { wcall("guideOn"); closePanel(); }));
       col.appendChild(btn("🏠 Về màn chính", "big red", function () { toMenu(); }));
       b.appendChild(col);
     }
@@ -786,7 +804,7 @@ function spellTap(idx, tile) {
   if (!sp || sp.done || sp.busy || sp.used[idx]) return;
   var ch = sp.letters[idx], want = sp.word.charAt(sp.next);
   if (ch !== want) {
-    sp.wrong++; emit("error", null);
+    sp.wrong++; emit("error", null); emit("spellWrong", { word: sp.word });
     tile.classList.remove("shake"); void tile.offsetWidth; tile.classList.add("shake");
     if (sp.wrong >= 2) hintNext();
     return;

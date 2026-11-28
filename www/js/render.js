@@ -1899,7 +1899,7 @@
     if (arrowT <= 0) {
       arrowT = 0.25; arrowL = null;
       var h = S.hero, lets = curMap.letters || EMPTY;
-      if (pinWord && h) {
+      if (pinWord && h && !(S.guide && S.guide.target)) {
         var bd = 1e9;
         for (i = 0; i < lets.length; i++) { var L = lets[i]; if (L.taken || !pinSet[L.ch]) continue; var dx = tc(L.x) - h.x, dy = tc(L.y) - h.y, d = dx * dx + dy * dy; if (d < bd) { bd = d; arrowL = L; } }
       }
@@ -1908,6 +1908,23 @@
       var lx = tc(arrowL.x), ly = tc(arrowL.y); toW(lx, ly);
       var sx = (_wx - c.x) * c.zoom + W / 2, sy = (_wy - 20 - c.y) * c.zoom + H / 2;
       if (sx < 10 || sx > W - 10 || sy < 10 || sy > H - 10) edgeArrow(sx, sy, spMisc("arrowGold"), spLetter(arrowL.ch));
+    }
+    // hướng dẫn màn 1: mũi tên tới đích của bước hiện tại (tổng đạo diễn thêm)
+    var gt = S.guide && S.guide.target;
+    if (gt) {
+      toW(gt.x, gt.y);
+      var gx0 = (_wx - c.x) * c.zoom + W / 2, gy0 = (_wy - 26 - c.y) * c.zoom + H / 2;
+      if (gx0 < 10 || gx0 > W - 10 || gy0 < 10 || gy0 > H - 10) edgeArrow(gx0, gy0, spMisc("arrowGold"), null);
+      else {
+        var bob = Math.sin(time * 5) * 6, ty0 = gy0 - 34 * Math.max(0.7, c.zoom) + bob, up = ty0 - 16 < 60;
+        if (up) ty0 = gy0 + 46 * Math.max(0.7, c.zoom) - bob;   // đích sát thanh trên: vẽ mũi tên chỉ lên, đặt bên dưới
+        var dir = up ? -1 : 1;
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        ctx.beginPath(); ctx.moveTo(gx0, ty0 + 16 * dir); ctx.lineTo(gx0 - 13, ty0); ctx.lineTo(gx0 - 5, ty0); ctx.lineTo(gx0 - 5, ty0 - 16 * dir);
+        ctx.lineTo(gx0 + 5, ty0 - 16 * dir); ctx.lineTo(gx0 + 5, ty0); ctx.lineTo(gx0 + 13, ty0); ctx.closePath();
+        ctx.fillStyle = "#ffd23f"; ctx.fill(); ctx.lineWidth = 3; ctx.strokeStyle = "#8a4b12"; ctx.stroke();
+        setScreen();
+      }
     }
     // mũi tên đỏ chỉ cổng địch khi công thành
     if ((S.phase === "siege" || S.phase === "warning") && Math.sin(time * 7) > -0.3) {

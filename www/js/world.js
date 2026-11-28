@@ -910,7 +910,7 @@
     if (!npc || npc.state === "done") return err("Nhiệm vụ đã xong");
     var q = npc.quest;
     if (choice === q.answer) { if (LH.audio && LH.audio.say) LH.audio.say(q.word); rewardNpc(npc); return { ok: true, correct: true }; }
-    LH.bus.emit("error", { text: "Chưa đúng, thử lại nhé!" });
+    LH.bus.emit("error", { text: "Chưa đúng, thử lại nhé!" }); LH.bus.emit("quizWrong", { word: q.word });
     return { ok: true, correct: false };
   };
   function questProgress() { /* chỗ để mở rộng: báo khi đủ tài nguyên nhiệm vụ */
@@ -952,6 +952,72 @@
     return name + " đã phá thành. Thử xây thêm " + opts.map(function (t) { return LH.BUILDINGS[t].name; }).join(" hoặc ") + ".";
   }
 
+
+  // ---------------- Hướng dẫn từng bước (màn 1) ----------------
+  // state.guide = { step, total, text, target: {x, y} | null, button: "bWords"|"bBuild"|"ready"|"home"|"bShout"|null }
+  var GUIDE_TOTAL = 9;
+  function nearestOf(list, pred) {
+    var h = S().hero, best = null, bd = 1e9;
+    for (var i = 0; i < list.length; i++) { var o = list[i]; if (!pred(o)) continue; var dx = o.x + 0.5 - h.x, dy = o.y + 0.5 - h.y, d = dx * dx + dy * dy; if (d < bd) { bd = d; best = o; } }
+    return best;
+  }
+  function wordStep(step, word) {
+    var s = S(), info = W.wordInfo(word);
+    if (info.state === "learned") return null;
+    s.pinned = word;
+    if (info.state === "ready") return { step: step, text: "Đủ chữ " + word + " rồi! Bấm nút Sổ từ (đang nháy), rồi bấm Ghép và chạm các chữ theo đúng thứ tự.", button: "bWords", target: null };
+    var need = {}, miss = [];
+    for (var i = 0; i < word.length; i++) if (!info.have[i]) { need[word[i]] = 1; miss.push(word[i]); }
+    var L = nearestOf(s.map.letters, function (l) { return !l.taken && need[l.ch]; });
+    return { step: step, text: "Đi nhặt chữ " + miss.join(" ") + " để ghép từ " + word + " (" + info.vi + "). Đi theo mũi tên vàng, đi ngang qua chữ là nhặt được.",
+      button: null, target: L ? { x: L.x + 0.5, y: L.y + 0.5 } : null };
+  }
+  function gatherStep(step, res, need, text) {
+    var s = S(), kinds = {};
+    for (var k in LH.NODE) if (LH.NODE[k].res === res) kinds[k] = 1;
+    var N = nearestOf(s.map.nodes, function (n) { return n.ready && kinds[n.kind]; });
+    return { step: step, text: text + " (đang có " + (s.inv[res] || 0) + "/" + need + ")", button: null, target: N ? { x: N.x + 0.5, y: N.y + 0.5 } : null };
+  }
+  function computeGuide() {
+    var s = S(), g;
+    if (s.phase === "won" || s.phase === "lost") return null;
+    var towers = 0; s.buildings.forEach(function (b) { if (b.type === "tower") towers++; });
+    var c = s.core, cx = c.x + 1.5, cy = c.y + 1.5, far = LH.dist(s.hero.x, s.hero.y, cx, cy) > R.commandRadius;
+    if (s.phase === "warning") return { step: 8, text: "Quân địch sắp tới từ cổng cắm cờ đỏ (mũi tên đỏ)! " + (far ? "Bấm Về thành (đang nháy) để đứng gần thành: tháp sẽ bắn nhanh hơn." : "Đứng gần thành để tháp bắn nhanh hơn nhé."), button: far ? "home" : null, target: far ? { x: cx, y: cy } : null };
+    if (s.phase === "siege" || s.phase === "break") {
+      if (far) return { step: 9, text: "Về gần thành để chỉ huy: bấm Về thành (đang nháy).", button: "home", target: { x: cx, y: cy } };
+      return { step: 9, text: "Địch tới gần thì bấm Hô! để làm chậm chúng. Thành hay tháp bị hư: chạm vào nó rồi bấm Sửa. Giữ thành tới hết " + s.waveCount + " đợt là thắng!", button: "bShout", target: null };
+    }
+    if ((g = wordStep(1, "WOOD"))) return g;
+    if (towers === 0 && s.inv.wood + s.inv.plank * 2 < 12) return gatherStep(2, "wood", 12, "Từ WOOD mở cách làm ván gỗ. Chạm vào cái cây có mũi tên để chặt gỗ, đứng chờ một chút là có gỗ.");
+    if ((g = wordStep(3, "STONE"))) return g;
+    if (towers === 0 && s.inv.stone + s.inv.block * 2 < 6) return gatherStep(4, "stone", 6, "Từ STONE mở cách làm khối đá. Chạm vào tảng đá có mũi tên để lấy đá.");
+    if ((g = wordStep(5, "TOWER"))) return g;
+    if (towers < 3) {
+      var cost = LH.BUILDINGS.tower.cost;
+      if (!hasAll(cost) && !quickPlan(cost)) {
+        var lackWood = s.inv.wood + s.inv.plank * 2 < 10;
+        return gatherStep(6, lackWood ? "wood" : "stone", lackWood ? 10 : 4, "Cần thêm " + (lackWood ? "gỗ" : "đá") + " để xây tháp canh thứ " + (towers + 1) + ". Chạm vào " + (lackWood ? "cây" : "tảng đá") + " có mũi tên.");
+      }
+      return { step: 6, text: "Xây tháp canh " + (towers + 1) + "/3: bấm Xây (đang nháy) → thẻ Khí cụ → Tháp canh → Xây nhanh. Rồi chạm một ô cỏ trong vòng nét đứt quanh thành và bấm ✓.", button: "bBuild", target: { x: cx, y: cy } };
+    }
+    if (s.phase === "build") return { step: 7, text: "Thành đã có 3 tháp canh! Bấm Sẵn sàng! (đang nháy) để gọi địch sớm và được thưởng chữ. Hoặc đi nhặt thêm chữ F E N C E để xây hàng rào.", button: "ready", target: null };
+    return null;
+  }
+  function updateGuide(dt) {
+    var s = S();
+    if (s.mode !== "campaign" || s.levelIndex !== 0 || s.guideOff) { s.guide = null; return; }
+    s.guideT = (s.guideT || 0) - dt;
+    if (s.guideT > 0) return;
+    s.guideT = 0.3;
+    var g = computeGuide();
+    if (g) g.total = GUIDE_TOTAL;
+    if (g && (!s.guide || s.guide.step !== g.step)) LH.bus.emit("guide", { step: g.step });
+    s.guide = g;
+  }
+  W.guideOff = function () { var s = S(); if (s) { s.guideOff = true; s.guide = null; } };
+  W.guideOn = function () { var s = S(); if (s) { s.guideOff = false; s.guideT = 0; } };
+
   // ---------------- Vòng cập nhật ----------------
   W.update = function (dt) {
     var s = S(); if (!s || s.paused) return;
@@ -963,6 +1029,7 @@
     updatePending();
     updateRepair(dt);
     updatePhase(dt);
+    updateGuide(dt);
     for (var i = 0; i < s.buildings.length; i++) { var b = s.buildings[i]; if (b.flash > 0) b.flash -= dt; }
     if (s.phase === "siege" || s.phase === "break" || s.phase === "warning") { if (LH.siege && typeof LH.siege.update === "function") LH.siege.update(dt); }
     s.statT -= dt;

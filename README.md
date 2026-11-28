@@ -9,6 +9,9 @@ Game 2,5D (nhìn chéo isometric) cho trẻ 7–11 tuổi học từ tiếng Anh
 
 - Thiết kế: `GDD.md` (v0.2). Số liệu chuẩn: `www/js/data.js`. Hợp đồng giữa các module: `CONTRACT.md`. Quyết định và giả định: `QUYET-DINH.md`.
 
+## Hướng dẫn trong màn 1 (bản 1.1)
+Màn 1 có khung hướng dẫn 9 bước ở đáy màn: nhặt chữ W O O D → ghép ở Sổ từ → chặt cây → nhặt và ghép STONE → đập đá → nhặt và ghép TOWER → xây 3 tháp canh quanh thành → bấm Sẵn sàng → về thành, Hô xung phong và sửa thành khi công thành. Mỗi bước có mũi tên vàng chỉ chỗ cần đi (mũi tên ở mép màn khi chỗ đó ngoài màn hình) và nút cần bấm nhấp nháy; bước tự chuyển khi bé làm xong. Nút ✕ tắt hướng dẫn, bật lại trong bảng Tạm dừng. Mã: `computeGuide()` trong `www/js/world.js`, khung `#guide` trong `ui.js`, mũi tên trong `render.js`.
+
 ## Chạy thử
 - `node letterhold/serve.js` → http://localhost:5220 (hoặc chọn `letterhold` trong `.claude/launch.json`).
 - Trang thử riêng: `/dev/audio-demo.html` (nhạc, hiệu ứng), `/dev/render-preview.html` (vẽ), `/dev/ui-preview.html` (giao diện).
