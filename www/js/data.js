@@ -244,6 +244,20 @@ LH.LEVELS = [
 
 // Chế độ Vô tận: map tùy chọn; SM đợt n = 120 × 1.15^n; loại địch rút từ những loại đã mở ở chiến dịch (mặc định mở hết);
 // mỗi 3 đợt có 90 giây dựng thành; mỗi 10 đợt có 1 boss (boss1, boss2 luân phiên).
+// ---------- Tập xây thành (phần hướng dẫn riêng, bản 1.4) ----------
+// Không có quân địch, không giới hạn giờ. Dẫn từng bước từ nhặt chữ đầu tiên tới khi lõi thành lên Lâu đài.
+// 9 từ theo đúng mạch xây: gỗ, đá → Đồn → đất sét, lửa, lò nung → gạch → tường, cổng → lâu đài.
+// Tặng sẵn thép và thủy tinh (thợ rèn, thợ thổi thủy tinh trong làng gửi) để bỏ bớt 4 từ phụ (IRON, COAL, FORGE, SAND).
+// Từ học trong phần này chỉ dùng trong phần này, không ghi vào hồ sơ: vào Chiến dịch bé vẫn học lại từ đầu.
+LH.TUTORIAL = {
+  id: 0, name: "Tập xây thành", tutorial: true,
+  map: { w: 50, h: 50, shape: "square", seed: 7707, gates: 1, mix: { grass: 40, forest: 22, hill: 14, mountain: 5, river: 9, shallow: 6, beach: 4 }, must: { tree: 14, rock: 14, clayp: 8, berry: 3 } },
+  words: ["WOOD", "STONE", "FORT", "CLAY", "FIRE", "OVEN", "WALL", "GATE", "CASTLE"], bonus: [],
+  start: { wood: 40, stone: 100, clay: 30, glass: 2, steel: 2, food: 10 },
+  buildTime: Infinity, threshold: Infinity, breakTime: 20, waves: [],
+  craftSpeed: 0.25   // Xây nhanh, Nâng nhanh chế nhanh gấp 4 (bé đỡ phải chờ)
+};
+
 LH.ENDLESS = { sizes: [[50, 50], [50, 90], [60, 60], [90, 160]], shapes: ["square", "circle", "parallelogram", "free"],
   baseSM: 120, growth: 1.15, buildEvery: 3, buildTime: 90, bossEvery: 10, firstBuild: 300,
   words: ["WOOD", "STONE", "TOWER", "FENCE", "FIRE", "CLAY", "OVEN", "GUARD", "TRAP", "IRON", "COAL", "FORGE", "CATAPULT", "WALL", "WATER", "SAND", "MOAT", "FLAME", "FORT", "CROSSBOW", "CASTLE"],

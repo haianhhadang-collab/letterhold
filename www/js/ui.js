@@ -237,6 +237,10 @@ function scrMain(m) {
     right.appendChild(cont);
     if (si && si.at) right.appendChild(el("div", "m-saved", "Đã lưu lúc " + fmtClock(si.at) + (si.wave ? " · đợt " + si.wave : "")));
   }
+  var tdone = !!P().tutorialDone;
+  var tb = btn("🎓 Tập xây thành" + (tdone ? " ✓" : ""), "big" + (tdone ? "" : " go tut-new"), function () { startGame({ mode: "tutorial", tutorial: true }); });
+  tb.title = "Hướng dẫn từng bước đến khi xây xong Lâu đài, không có quân địch";
+  right.appendChild(tb);
   right.appendChild(btn("🗺 Chiến dịch", "big", function () { showMenu("campaign"); }));
   right.appendChild(btn("♾ Vô tận", "big blue", function () { showMenu("endless"); }));
   var row = el("div", "m-small");
@@ -419,14 +423,23 @@ function toMenu() {
 }
 function introCard(opts) {
   var s = S(); if (!s) return;
-  var camp = opts && opts.mode === "campaign";
-  var title = camp && s.level ? "Màn " + s.level.id + ": " + s.level.name : "Chế độ Vô tận";
+  var camp = opts && opts.mode === "campaign", tut = s.mode === "tutorial";
+  var title = tut ? "🎓 Tập xây thành" : camp && s.level ? "Màn " + s.level.id + ": " + s.level.name : "Chế độ Vô tận";
   setPause("intro", true);
   openPanel("intro", {
     title: title, cls: "narrow", closable: false,
     onClose: function () { setPause("intro", false); },
     render: function (b) {
       var m = s.map || {};
+      if (tut) {
+        b.appendChild(el("div", "note", "Không có quân địch, không tính giờ. Khung hướng dẫn ở đáy màn và mũi tên hồng sẽ chỉ từng việc: nhặt chữ, ghép từ, chặt cây, đập đá, nâng Trại lên Đồn, nung gạch, rồi xây Lâu đài."));
+        b.appendChild(el("div", "note", "🎁 Làng tặng sẵn 2 thép và 2 thủy tinh để làm cổng thành và mái vòm."));
+        b.appendChild(el("div", "lbl2", "9 từ sẽ học (theo thứ tự xây)"));
+        var ch = el("div", "chips");
+        (s.levelWords.required || []).forEach(function (w) { ch.appendChild(btn(wInfo(w).icon + " " + w, "chip", function () { say(w); })); });
+        b.appendChild(ch);
+        return;
+      }
       b.appendChild(el("div", "note", "Bản đồ " + (m.w || "?") + "×" + (m.h || "?") + " · " + (SHAPE_NAMES[m.shape] || "")));
       var lw = s.levelWords || {};
       if (camp || (lw.required && lw.required.length)) {
@@ -440,7 +453,7 @@ function introCard(opts) {
         lw.review.forEach(function (w) { b.appendChild(introWord(w)); });
       }
     },
-    foot: function (f) { f.appendChild(btn("Bắt đầu!", "go big", function () { closePanel(); })); }
+    foot: function (f) { f.appendChild(btn(tut ? "Bắt đầu tập!" : "Bắt đầu!", "go big", function () { closePanel(); })); }
   });
 }
 function introWord(w) {
@@ -519,8 +532,8 @@ function buildDom() {
     on(b, fn); hud.actions.appendChild(b); return b;
   }
   hud.bWords = abtn("bWords", "📖", "Sổ từ", function () { openWordbook(); });
-  hud.bBuild = abtn("bBuild", "🏗", "Xây", function () { openBuild(); });
-  hud.bCraft = abtn("bCraft", "🔨", "Chế", function () { openCraft(); });
+  hud.bBuild = abtn("bBuild", "🏗", "Xây", function () { var g = S() && S().guide; if (g && g.button === "bBuild" && g.tab) buildTab = g.tab; openBuild(); });
+  hud.bCraft = abtn("bCraft", "🔨", "Chế", function () { var g = S() && S().guide; openCraft(g && g.button === "bCraft" && g.tab ? g.tab : null); });
   hud.bInv = abtn("bInv", "🎒", "Kho", function () { openInventory(); });
   hud.bShout = abtn("bShout", "📣", "Hô!", function () { wcall("heroShout"); });
   hud.bBell = abtn("bBell", "🔔", "Chuông", function () { wcall("bell"); });
@@ -563,7 +576,7 @@ function updateGuide(s) {
   if (!g) return;
   hud.gStep.textContent = "Bước " + g.step + "/" + g.total;
   hud.gText.textContent = g.text;
-  var map = { bWords: hud.bWords, bBuild: hud.bBuild, bShout: hud.bShout, ready: hud.ready, home: hud.home };
+  var map = { bWords: hud.bWords, bBuild: hud.bBuild, bCraft: hud.bCraft, bShout: hud.bShout, ready: hud.ready, home: hud.home };
   var b = g.button ? map[g.button] : null;
   if (b) { b.classList.add("guide-pulse"); hud.gBtn = b; }
 }
@@ -575,18 +588,20 @@ function updateHud(s) {
   setCls(hud.hpFill.parentNode, "low", hp / (mhp || 1) < 0.35);
   var wc = s.waveCount, wtxt = isFinite(wc) && wc ? s.wave + "/" + wc : String(s.wave);
   var t = "";
-  if (ph === "build") t = "🔨 Dựng thành " + LH.fmtTime(s.buildLeft);
+  if (s.mode === "tutorial" && ph === "build") t = "🎓 Tập xây · " + ((LH.CORE_LEVELS[s.coreLevel] || {}).name || "") + (s.guide ? " · Bước " + s.guide.step + "/" + s.guide.total : "");
+  else if (ph === "build") t = "🔨 Dựng thành " + LH.fmtTime(s.buildLeft);
   else if (ph === "warning") t = "⚠ Địch tới sau " + LH.fmtTime(s.warnLeft);
   else if (ph === "siege") t = "⚔ Đợt " + wtxt;
   else if (ph === "break") t = "☕ Nghỉ " + LH.fmtTime(s.breakLeft) + " · Đợt " + wtxt;
   else if (ph === "won") t = "🎉 Thắng!"; else if (ph === "lost") t = "Thua rồi";
   setText(hud.timer, t); setCls(hud.timer, "alert", ph === "warning");
   var st = s.stats || {}, th = st.threshold || (s.level && s.level.threshold) || 0, mpt = st.mpt || 0;
-  setShow(hud.growWrap, th > 0 && mode === "game");
-  if (th > 0) { setW(hud.growFill, 100 * mpt / th); setText(hud.growTxt, "Phát triển " + Math.round(mpt) + "/" + th); setCls(hud.growFill.parentNode, "full", mpt >= th); }
+  setShow(hud.growWrap, th > 0 && isFinite(th) && mode === "game");
+  if (th > 0 && isFinite(th)) { setW(hud.growFill, 100 * mpt / th); setText(hud.growTxt, "Phát triển " + Math.round(mpt) + "/" + th); setCls(hud.growFill.parentNode, "full", mpt >= th); }
   // nút Sẵn sàng / Gọi đợt
   var m = "", lab = "";
-  if (ph === "build") { m = "ready"; var bn = Math.min(3, Math.floor((s.buildLeft || 0) / 30) * ((LH.RULES && LH.RULES.readyBonusPer30s) || 1)); lab = "Sẵn sàng!" + (bn > 0 ? " +" + bn + " chữ" : ""); }
+  if (s.mode === "tutorial") { m = ""; }
+  else if (ph === "build") { m = "ready"; var bn = Math.min(3, Math.floor((s.buildLeft || 0) / 30) * ((LH.RULES && LH.RULES.readyBonusPer30s) || 1)); lab = "Sẵn sàng!" + (bn > 0 ? " +" + bn + " chữ" : ""); }
   else if (ph === "break") { m = "call"; lab = "Gọi đợt ngay (+1 chữ)"; }
   hud.readyMode = m; setShow(hud.ready, !!m); setText(hud.ready, lab);
   setShow(hud.bBell, ph === "siege" || ph === "break");
@@ -779,7 +794,7 @@ function openPause() {
       col.appendChild(btn((P().settings.muted ? "🔇 Âm thanh: TẮT" : "🔊 Âm thanh: BẬT"), "big", function () { toggleMute(); renderPanel(); }));
       col.appendChild(btn("↻ Chơi lại", "big", function () { if (lastOpts) startGame(lastOpts); else if (S() && S().level) startGame({ mode: "campaign", levelIndex: levelIndex() }); }));
       col.appendChild(btn("⚙ Tùy chọn", "big", function () { panel.sub = "options"; renderPanel(); }));
-      var st = S(); if (st && st.mode === "campaign" && st.levelIndex === 0 && st.guideOff) col.appendChild(btn("🧭 Bật lại hướng dẫn", "big blue wide", function () { wcall("guideOn"); closePanel(); }));
+      var st = S(); if (st && (st.mode === "tutorial" || (st.mode === "campaign" && st.levelIndex === 0)) && st.guideOff) col.appendChild(btn("🧭 Bật lại hướng dẫn", "big blue wide", function () { wcall("guideOn"); closePanel(); }));
       col.appendChild(btn("🚪 Lưu và thoát ra màn chính", "big red wide", function () { toMenu(); }));
       col.appendChild(el("div", "note center wide", (st0 && st0.savedAt ? "Lưu gần nhất lúc " + fmtClock(st0.savedAt) + ". " : "") + "Game tự lưu khi ghép từ, hết đợt, nâng cấp và khi thoát."));
       b.appendChild(col);
@@ -1245,9 +1260,16 @@ function openBuildingPanel(b) {
           box.appendChild(costChips(nx.cost));
           var miss = nx.word && !wordKnown(nx.word);
           if (miss) box.appendChild(el("div", "clock", "🔒 Cần ghép: " + nx.word));
-          var ub = btn("⬆ Nâng lõi", "go", function () { var r = wcall("upgradeCore"); if (!okResult(r)) toastMsg(reasonOf(r) || "Chưa nâng được.", "bad"); dirty = true; });
-          ub.disabled = !!(miss || shortOf(nx.cost));
-          box.appendChild(ub); col.appendChild(box);
+          var ci = wcall("coreInfo") || {};
+          if (s.pendingCore) box.appendChild(el("div", "note", "⏳ Thợ đang chế nguyên liệu, đủ là thành tự nâng."));
+          else if (!miss && shortOf(nx.cost) && ci.quick) {
+            box.appendChild(btn("⚡ Nâng nhanh", "go", function () { var r = wcall("quickCore"); if (!okResult(r)) toastMsg(reasonOf(r) || "Chưa nâng được.", "bad"); dirty = true; }));
+          } else {
+            var ub = btn("⬆ Nâng lõi", "go", function () { var r = wcall("upgradeCore"); if (!okResult(r)) toastMsg(reasonOf(r) || "Chưa nâng được.", "bad"); dirty = true; });
+            ub.disabled = !!(miss || shortOf(nx.cost));
+            box.appendChild(ub);
+          }
+          col.appendChild(box);
         } else col.appendChild(el("div", "note", "Lõi đã ở cấp cao nhất!"));
         col.appendChild(repairRow(bb));
         col.appendChild(btn("🛠 Sửa tất cả", "blue", function () { wcall("repairAll"); dirty = true; }));
@@ -1337,6 +1359,7 @@ function showResult() {
   var r = s.result || { win: s.phase === "won", stars: 0, coreFrac: 0, wordsLearned: [] };
   var win = !!r.win || s.phase === "won";
   setPause("result", true);
+  if (s.mode === "tutorial") { showTutorialDone(s, r); return; }
   openPanel("result", {
     title: win ? "🎉 Chiến thắng!" : "Thành bị phá rồi", cls: "narrow", closable: false,
     onClose: function () { setPause("result", false); },
@@ -1369,6 +1392,32 @@ function showResult() {
     }
   });
   acall("music", win ? "win" : "lose");
+}
+function showTutorialDone(s, r) {
+  openPanel("result", {
+    title: "🏰 Xây xong Lâu đài!", cls: "narrow", closable: false,
+    onClose: function () { setPause("result", false); },
+    render: function (b) {
+      b.appendChild(el("div", "tut-done", "Giỏi quá! Em đã tự xây thành từ Trại lên Đồn rồi lên Lâu đài."));
+      b.appendChild(el("div", "note", "Em đã biết: nhặt chữ ghép từ, chặt cây, đập đá, đào đất sét, làm ván, nung gạch, xây lò, nâng thành. Vào Chiến dịch để giữ thành trước quân địch nhé!"));
+      var wl = r.wordsLearned || [];
+      if (wl.length) {
+        b.appendChild(el("div", "lbl2", "Từ đã tập"));
+        var ch = el("div", "chips");
+        wl.forEach(function (n) { ch.appendChild(btn(wInfo(n).icon + " " + n, "chip", function () { say(n); })); });
+        b.appendChild(ch);
+      }
+      setTimeout(function () { if (panel && panel.kind === "result") confetti(panel.pn, 60); }, 300);
+    },
+    foot: function (f) {
+      var row = el("div", "frow");
+      row.appendChild(btn("🗺 Vào Chiến dịch", "go big", function () { closePanel(true); resultShown = true; showMenu("campaign"); }));
+      row.appendChild(btn("↻ Tập lại", "big", function () { startGame({ mode: "tutorial", tutorial: true }); }));
+      row.appendChild(btn("🏠 Màn chính", "big red", function () { closePanel(true); resultShown = true; showMenu("main"); }));
+      f.appendChild(row);
+    }
+  });
+  acall("music", "win");
 }
 function loseHint(s) {
   var um = unlockMap(), intel = scall("intel", s.wave) || [];

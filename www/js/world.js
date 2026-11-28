@@ -16,7 +16,9 @@
   function S() { return LH.state; }
   function toast(text, kind) { LH.bus.emit("toast", { text: text, kind: kind || "info" }); var s = S(); if (s) { s.log.push(text); if (s.log.length > 6) s.log.shift(); } }
   function err(text) { LH.bus.emit("error", { text: text }); return { ok: false, reason: text }; }
-  function learned(word) { return !!LH.profile.words[word]; }
+  // Tập xây thành: từ chỉ tính trong phần tập (s.done), không ghi vào hồ sơ
+  function learned(word) { var s = LH.state; if (s && s.mode === "tutorial") return !!s.done[word]; return !!LH.profile.words[word]; }
+  function qk() { var s = LH.state; return (s && s.level && s.level.craftSpeed) || 0.6; }
   W.learned = learned;
 
   // ---------------- Tạo màn ----------------
@@ -47,8 +49,11 @@
 
   W.newGame = function (opts) {
     opts = opts || {};
-    var level, mode = opts.endless ? "endless" : "campaign";
-    if (opts.endless) level = endlessLevel(opts.endless);
+    LH.state = null;   // learned() không được đọc nhầm trạng thái màn cũ
+    var tut = !!(opts.tutorial || opts.mode === "tutorial");
+    var level, mode = tut ? "tutorial" : opts.endless ? "endless" : "campaign";
+    if (tut) level = LH.TUTORIAL;
+    else if (opts.endless) level = endlessLevel(opts.endless);
     else level = LH.LEVELS[opts.levelIndex || 0];
     var seed = level.map.seed;
     var map = LH.mapgen.generate(level.map, seed);
@@ -59,7 +64,7 @@
     var known = Object.keys(LH.profile.words).filter(function (w) { return LH.WORDS[w] && required.indexOf(w) < 0 && bonus.indexOf(w) < 0; });
     rng.shuffle(known);
     var review = mode === "campaign" ? known.slice(0, R.reviewCards) : [];
-    var needReq = opts.placed ? opts.placed.required : required.filter(function (w) { return !learned(w); });
+    var needReq = opts.placed ? opts.placed.required : tut ? required.slice() : required.filter(function (w) { return !learned(w); });
     var needBonus = opts.placed ? opts.placed.bonus : bonus.filter(function (w) { return !learned(w); });
     LH.mapgen.placeLetters(map, { required: needReq, bonus: needBonus }, LH.rng(seed * 3 + 5));
 
@@ -70,11 +75,12 @@
       hero: null, inv: emptyInv(),
       levelWords: { required: required, bonus: bonus, review: review }, done: {}, placed: { required: needReq, bonus: needBonus },
       pinned: null, buildings: [], occ: new Int32Array(map.w * map.h), enemies: [], allies: [], projectiles: [],
-      core: null, coreLevel: coreStartLevel(),
+      core: null, coreLevel: tut ? 0 : coreStartLevel(),
       craft: { core: [], oven: [], forge: [], workshop: [] }, repair: null, repairQueue: [], pending: [],
       bell: { cd: 0, active: 0 }, stats: { dp: 0, ap: 0, mpt: 0, threshold: level.threshold },
       flowDirty: true, focusId: null, log: [], result: null,
-      combo: 0, comboT: 0, wellT: 0, eruptT: 120, regrowT: 0, statT: 0, surroundT: 0, warnedByMpt: false, endlessBuild: false
+      combo: 0, comboT: 0, wellT: 0, eruptT: 120, regrowT: 0, statT: 0, surroundT: 0, warnedByMpt: false, endlessBuild: false,
+      tut: { h: {}, c: {} }, pendingCore: false
     };
     for (var i = 0; i < s.occ.length; i++) s.occ[i] = -1;
     LH.state = s;
@@ -97,7 +103,7 @@
     W.computeStats();
     LH.bus.emit("terrainChanged", {});
     LH.bus.emit("phase", { phase: "build" });
-    toast(level.name + ": tìm chữ, ghép từ, dựng thành!", "big");
+    toast(tut ? "Tập xây thành: làm theo từng bước để xây Lâu đài!" : level.name + ": tìm chữ, ghép từ, dựng thành!", "big");
     return s;
   };
 
@@ -368,11 +374,11 @@
       else { for (var j = 0; j < 3; j++) giveLetter(W.neededLetter() || randomLetter(), true); toast("Ôn đúng " + word + "! +3 chữ", "good"); }
     } else {
       for (var i = 0; i < word.length; i++) s.inv.letters[word[i]]--;
-      LH.profile.words[word] = true;
+      if (s.mode !== "tutorial") LH.profile.words[word] = true;
       s.done[word] = true;
       toast("Đã học từ " + word + " (" + info.vi + ")", "big");
     }
-    LH.profile.wordbook[word] = (LH.profile.wordbook[word] || 0) + 1;
+    if (s.mode !== "tutorial") LH.profile.wordbook[word] = (LH.profile.wordbook[word] || 0) + 1;
     saveProfile();
     LH.bus.emit("spell", { word: word });
     if (s.pinned === word) { s.pinned = null; autoPin(); }
@@ -579,7 +585,7 @@
     if (hasAll(def.cost)) return W.place(type, x, y);
     var plan = quickPlan(def.cost); if (!plan) return err("Thiếu tài nguyên thô");
     // trả tài nguyên đầu vào ngay, xếp hàng chế (bỏ qua giới hạn hàng chờ)
-    plan.forEach(function (r) { pay(r.in); s.craft[r.station].push({ recipe: r.id, left: r.time * 0.6, total: r.time * 0.6, forPending: true }); });
+    plan.forEach(function (r) { pay(r.in); s.craft[r.station].push({ recipe: r.id, left: r.time * qk(), total: r.time * qk(), forPending: true }); });
     s.pending.push({ type: type, x: Math.floor(x), y: Math.floor(y) });
     toast("Đang chế nguyên liệu cho " + def.name + "…", "info");
     return { ok: true, pending: true };
@@ -592,6 +598,15 @@
       s.pending.splice(i, 1);
       var c = W.canPlace(p.type, p.x, p.y);
       if (c.ok) W.place(p.type, p.x, p.y); else toast("Không đặt được " + def.name + ": " + c.reason + " (nguyên liệu đã vào kho)", "warn");
+    }
+    if (s.pendingCore) {
+      var ci = W.coreInfo();
+      if (ci.max) s.pendingCore = false;
+      else if (ci.can) { s.pendingCore = false; W.upgradeCore(); }
+      else {
+        var busy = false; for (var st in s.craft) if (s.craft[st].length) busy = true;
+        if (!busy) { s.pendingCore = false; toast("Chưa đủ nguyên liệu để nâng thành", "warn"); }
+      }
     }
   }
 
@@ -703,6 +718,19 @@
     return { ok: true };
   };
 
+  // Nâng nhanh lõi (bản 1.4): tự chế các bộ phận còn thiếu từ tài nguyên thô, đủ thì tự nâng
+  W.quickCore = function () {
+    var s = S(), info = W.coreInfo(); if (info.max) return err("Lõi đã tối đa");
+    if (s.pendingCore) return err("Thợ đang chế nguyên liệu để nâng lõi");
+    if (info.can) return W.upgradeCore();
+    if (!learned(info.next.word)) return err("Cần từ " + info.next.word);
+    var plan = quickPlan(info.next.cost); if (!plan) return err("Thiếu tài nguyên thô");
+    plan.forEach(function (r) { pay(r.in); s.craft[r.station].push({ recipe: r.id, left: r.time * qk(), total: r.time * qk(), forPending: true }); });
+    s.pendingCore = true;
+    toast("Thợ đang chế nguyên liệu để nâng thành lên " + info.next.name + "…", "info");
+    return { ok: true, pending: true };
+  };
+
   // ---------------- Sát thương công trình (siege gọi) ----------------
   W.damageBuilding = function (b, amt, dtype) {
     var s = S(); if (!b || b.hp <= 0) return;
@@ -746,7 +774,7 @@
     toast(why === "mpt" ? "Thành đã lớn mạnh, quân địch phát hiện ra rồi! Còn " + R.warningTime + " giây" : why === "ready" ? "Sẵn sàng! Quân địch đang tới" : "Hết giờ dựng thành! Quân địch đang tới", "big");
   }
   W.ready = function () {
-    var s = S(); if (!s || s.phase !== "build") return;
+    var s = S(); if (!s || s.phase !== "build" || s.mode === "tutorial") return;
     var bonus = Math.min(3, Math.floor(s.buildLeft / 30) * R.readyBonusPer30s);
     var got = [];
     for (var i = 0; i < bonus; i++) { var ch = W.neededLetter() || randomLetter(); giveLetter(ch, true); got.push(ch); }
@@ -773,6 +801,7 @@
 
   function updatePhase(dt) {
     var s = S();
+    if (s.mode === "tutorial") return;   // Tập xây thành: không giới hạn giờ, không có địch
     if (s.phase === "build") {
       s.buildLeft -= dt;
       if (!s.endlessBuild && s.stats.mpt >= s.stats.threshold && !s.warnedByMpt) { s.warnedByMpt = true; toWarning("mpt"); }
@@ -921,6 +950,11 @@
   // ---------------- Kết thúc màn ----------------
   LH.bus.on("won", function () {
     var s = S(); if (!s || s._final) return; s._final = true;
+    if (s.mode === "tutorial") {
+      s.result = { win: true, tutorial: true, stars: 3, coreFrac: 1, wordsLearned: Object.keys(s.done) };
+      LH.profile.tutorialDone = true; saveProfile(); W.clearSave();
+      return;
+    }
     var frac = s.core.maxHp ? s.core.hp / s.core.maxHp : 0, stars = 1;
     if (frac >= R.stars[1]) stars = 2; if (frac >= R.stars[2]) stars = 3;
     var learnedHere = Object.keys(s.done);
@@ -1004,14 +1038,88 @@
     if (s.phase === "build") return { step: 7, text: "Thành đã có 3 tháp canh! Bấm Sẵn sàng! (đang nháy) để gọi địch sớm và được thưởng chữ. Hoặc đi nhặt thêm chữ F E N C E để xây hàng rào.", button: "ready", target: null };
     return null;
   }
+  // ---------------- Tập xây thành: 17 bước tới Lâu đài (bản 1.4) ----------------
+  // Mỗi bước tự xong khi bé làm xong việc; bước lấy tài nguyên tính đúng số còn thiếu cho việc kế tiếp.
+  var TUT_TOTAL = 17;
+  LH.bus.on("harvest", function (d) { var s = S(); if (s && s.mode === "tutorial" && d && !d.auto && LH.RES[d.res]) s.tut.h[d.res] = (s.tut.h[d.res] || 0) + 1; });
+  LH.bus.on("craft", function (d) { var s = S(); if (s && s.mode === "tutorial" && d) s.tut.c[d.recipe] = (s.tut.c[d.recipe] || 0) + 1; });
+  // tài nguyên thô còn thiếu để có đủ "cost" (tính qua các công thức chế)
+  function rawShort(cost) {
+    var s = S(), inv = {}, short = {}, k;
+    for (k in s.inv) if (k !== "letters") inv[k] = s.inv[k];
+    function need(mat, n, depth) {
+      var have = inv[mat] || 0;
+      if (have >= n) { inv[mat] = have - n; return; }
+      var lack = n - have; inv[mat] = 0;
+      var r = recipeFor(mat);
+      if (!r || LH.RES[mat] || depth > 6) { short[mat] = (short[mat] || 0) + lack; return; }
+      var times = Math.ceil(lack / r.n);
+      for (var kk in r.in) need(kk, r.in[kk] * times, depth + 1);
+      inv[mat] += times * r.n - lack;
+    }
+    for (k in cost) need(k, cost[k], 0);
+    return short;
+  }
+  var NODE_WORD = { wood: "cái cây", stone: "tảng đá", clay: "bãi đất sét", food: "bụi quả", sand: "đụn cát", iron: "mạch sắt", coal: "vỉa than" };
+  function tutGather(step, short, why) {
+    var s = S(), best = null, k;
+    for (k in short) if (LH.RES[k] && (!best || short[k] > short[best])) best = k;
+    if (!best) return { step: step, text: why + " Thiếu " + Object.keys(short).map(function (m) { return (LH.MAT[m] || {}).name || m; }).join(", ") + ".", button: null, target: null };
+    var nm = LH.RES[best].name.toLowerCase();
+    return gatherStep(step, best, (s.inv[best] || 0) + short[best], why + " Còn thiếu " + short[best] + " " + nm + ": chạm vào " + (NODE_WORD[best] || "chỗ có " + nm) + " có mũi tên hồng để lấy");
+  }
+  function coreTarget() { var c = S().core; return { x: c.x + 1.5, y: c.y + 1.5 }; }
+  function coreStep(step) {
+    var s = S(), info = W.coreInfo(); if (info.max) return null;
+    var nm = info.next.name;
+    if (!info.can && !info.quick) return tutGather(step, rawShort(info.next.cost), "Để nâng thành lên " + nm + " cần thêm nguyên liệu.");
+    return { step: step, text: "Từ " + info.next.word + " mở bản vẽ " + nm + "! Chạm vào thành (có mũi tên hồng) rồi bấm " + (info.can ? "⬆ Nâng lõi" : "⚡ Nâng nhanh") + ": thợ tự làm các phần còn thiếu và nâng thành lên " + nm + ".", button: null, target: coreTarget() };
+  }
+  function computeTutorial() {
+    var s = S(), g, h = s.tut.h, c = s.tut.c;
+    if (s.phase === "won") return null;
+    if (s.pendingCore) return { step: s.coreLevel === 0 ? 7 : 17, text: "Thợ đang làm ván, khối đá, gạch, tường… để nâng thành. Chờ một chút nhé! (Bấm Chế để xem tiến độ.)", button: null, target: coreTarget() };
+    if ((g = wordStep(1, "WOOD"))) return g;
+    if (!h.wood) return gatherStep(2, "wood", (s.inv.wood || 0) + 3, "Từ WOOD (gỗ) giúp em chặt cây. Chạm vào cái cây có mũi tên hồng, đứng chờ một chút là có gỗ");
+    if (!c.plank) {
+      if (s.craft.core.length) return { step: 3, text: "Thợ đang bào ván gỗ ở thành, chờ một chút nhé!", button: null, target: coreTarget() };
+      return { step: 3, text: "Gỗ làm được ván. Bấm Chế (đang nháy), ở thẻ Bàn thợ cả chọn Ván gỗ, bấm ×1.", button: "bCraft", tab: "core", target: null };
+    }
+    if ((g = wordStep(4, "STONE"))) return g;
+    if (!h.stone) return gatherStep(5, "stone", (s.inv.stone || 0) + 3, "Từ STONE (đá) giúp em đập đá. Chạm vào tảng đá có mũi tên hồng để lấy đá");
+    if (s.coreLevel < 1) {
+      if ((g = wordStep(6, "FORT"))) return g;
+      return coreStep(7);
+    }
+    if ((g = wordStep(8, "CLAY"))) return g;
+    if (!h.clay) return gatherStep(9, "clay", (s.inv.clay || 0) + 2, "Thành đã lên Đồn! Từ CLAY (đất sét) giúp em đào đất sét ở bờ sông. Chạm vào bãi đất sét có mũi tên hồng");
+    if ((g = wordStep(10, "FIRE"))) return g;
+    if ((g = wordStep(11, "OVEN"))) return g;
+    if (!countType("oven")) {
+      var oc = LH.BUILDINGS.oven.cost;
+      if (s.pending.length) return { step: 12, text: "Thợ đang chuẩn bị đá và gỗ để xây Lò nung, chờ chút nhé!", button: null, target: coreTarget() };
+      if (!hasAll(oc) && !quickPlan(oc)) return tutGather(12, rawShort(oc), "Cần thêm nguyên liệu để xây Lò nung.");
+      return { step: 12, text: "Có lửa (FIRE) và bản vẽ lò (OVEN) rồi! Bấm Xây (đang nháy) → thẻ Trạm chế → Lò nung → Xây. Chạm một ô trống gần thành rồi bấm ✓.", button: "bBuild", tab: "station", target: coreTarget() };
+    }
+    if (!c.brick) {
+      if (s.craft.oven.length) return { step: 13, text: "Gạch đang nung trong lò, chờ một chút nhé!", button: null, target: null };
+      var bc = LH.RECIPES.filter(function (r) { return r.id === "brick"; })[0].in;
+      if (!hasAll(bc)) return tutGather(13, rawShort(bc), "Lò nung cần đất sét để làm gạch.");
+      return { step: 13, text: "Lò nung biến đất sét thành gạch. Bấm Chế (đang nháy) → thẻ Lò nung → Gạch → ×1, chờ gạch ra lò.", button: "bCraft", tab: "oven", target: null };
+    }
+    if ((g = wordStep(14, "WALL"))) return g;
+    if ((g = wordStep(15, "GATE"))) return g;
+    if ((g = wordStep(16, "CASTLE"))) return g;
+    return coreStep(17);
+  }
   function updateGuide(dt) {
-    var s = S();
-    if (s.mode !== "campaign" || s.levelIndex !== 0 || s.guideOff) { s.guide = null; return; }
+    var s = S(), tut = s.mode === "tutorial";
+    if (!(tut || (s.mode === "campaign" && s.levelIndex === 0)) || s.guideOff) { s.guide = null; return; }
     s.guideT = (s.guideT || 0) - dt;
     if (s.guideT > 0) return;
     s.guideT = 0.3;
-    var g = computeGuide();
-    if (g) g.total = GUIDE_TOTAL;
+    var g = tut ? computeTutorial() : computeGuide();
+    if (g) g.total = tut ? TUT_TOTAL : GUIDE_TOTAL;
     if (g && (!s.guide || s.guide.step !== g.step)) LH.bus.emit("guide", { step: g.step });
     s.guide = g;
   }
@@ -1030,6 +1138,7 @@
     updateRepair(dt);
     updatePhase(dt);
     updateGuide(dt);
+    if (s.mode === "tutorial" && s.coreLevel >= 2 && s.phase === "build") { setPhase("won"); s.guide = null; LH.bus.emit("won", { tutorial: true }); return; }
     for (var i = 0; i < s.buildings.length; i++) { var b = s.buildings[i]; if (b.flash > 0) b.flash -= dt; }
     if (s.phase === "siege" || s.phase === "break" || s.phase === "warning") { if (LH.siege && typeof LH.siege.update === "function") LH.siege.update(dt); }
     s.statT -= dt;
@@ -1051,7 +1160,7 @@
       lettersDrop: m.letters.filter(function (l) { return l.drop && !l.taken; }).map(function (l) { return [l.ch, l.x, l.y]; }),
       chests: m.chests.map(function (c) { return c.opened ? 1 : 0; }),
       npcs: m.npcs.map(function (n) { return n.state; }),
-      craft: s.craft
+      craft: s.craft, tut: s.tut, pendingCore: s.pendingCore
     };
     LH.store.set("save", data);
     saveProfile();
@@ -1069,7 +1178,7 @@
     var d = LH.store.get("save", null); if (!d) return null;
     var s;
     try {
-      s = W.newGame(d.mode === "endless" ? { endless: d.endless, placed: d.placed } : { levelIndex: d.levelIndex, placed: d.placed });
+      s = W.newGame(d.mode === "endless" ? { endless: d.endless, placed: d.placed } : d.mode === "tutorial" ? { tutorial: true, placed: d.placed } : { levelIndex: d.levelIndex, placed: d.placed });
       s.t = d.t; s.inv = d.inv; s.done = d.done || {}; s.pinned = d.pinned; s.levelWords.review = d.review || s.levelWords.review; s.warnedByMpt = !!d.warnedByMpt;
       s.coreLevel = d.coreLevel; s.core.maxHp = LH.CORE_LEVELS[s.coreLevel].hp; s.core.hp = d.coreHp;
       s.hero.x = d.hero.x; s.hero.y = d.hero.y;
@@ -1087,7 +1196,10 @@
       m.chests.forEach(function (c, i) { if (d.chests[i]) c.opened = true; });
       m.npcs.forEach(function (n, i) { if (d.npcs[i]) n.state = d.npcs[i]; });
       if (d.craft) s.craft = d.craft;
-      if (d.phase === "build" || d.phase === "warning") { s.phase = "build"; s.buildLeft = Math.max(20, d.buildLeft); }
+      if (d.tut) s.tut = d.tut;
+      s.pendingCore = !!d.pendingCore;
+      if (s.mode === "tutorial") { s.phase = "build"; s.buildLeft = Infinity; }
+      else if (d.phase === "build" || d.phase === "warning") { s.phase = "build"; s.buildLeft = Math.max(20, d.buildLeft); }
       else { s.wave = d.wave; s.phase = "break"; s.breakLeft = 10; }
       LH.bus.emit("phase", { phase: s.phase });
       LH.bus.emit("terrainChanged", {});

@@ -22,6 +22,15 @@ Màn 1 có khung hướng dẫn 9 bước ở đáy màn: nhặt chữ W O O D �
 - **Bảng từ vựng** nổi bên phải bản đồ (mở, thu gọn bằng thanh tiêu đề; nhớ qua các lần mở). Mỗi từ có hình, các ô chữ (ô đã có tô màu, ô còn thiếu để trống), nghĩa tiếng Việt, từ đó dùng để làm gì (trường `use` trong `LH.WORDS`), chữ ở vùng nào. Từ đủ chữ viền xanh nhấp nháy, chạm là mở trò ghép; chạm từ còn thiếu thì đọc to và ghim từ đó; từ đã học gom một dòng cuối bảng. Bảng ẩn khi báo địch tới để nhường chỗ cho bảng Tình báo.
 - **Mũi tên hướng dẫn** đổi sang hồng tím viền trắng, to hơn, có vòng sáng dưới chân đích và vệt chấm chạy từ nhân vật tới đích. Khi bảng từ vựng mở, camera đặt nhân vật giữa phần bản đồ còn thấy và mũi tên mép không nằm dưới bảng (`LH.render.insetR`).
 
+## Tập xây thành (bản 1.4)
+Phần hướng dẫn riêng, nút **🎓 Tập xây thành** ở đầu màn chính (nhấp nháy khi bé chưa tập, có dấu ✓ khi đã tập xong). Không có quân địch, không tính giờ; khung hướng dẫn và mũi tên hồng dẫn 17 bước cho tới khi lõi thành lên Lâu đài:
+1. Nhặt chữ, ghép **WOOD** → 2. chặt cây → 3. làm ván ở Bàn thợ cả → 4. ghép **STONE** → 5. đập đá → 6. ghép **FORT** → 7. chạm vào thành, bấm ⚡ Nâng nhanh: Trại lên Đồn → 8. ghép **CLAY** → 9. đào đất sét → 10. ghép **FIRE** → 11. ghép **OVEN** → 12. xây Lò nung → 13. nung gạch → 14–16. ghép **WALL**, **GATE**, **CASTLE** → 17. Nâng nhanh: Đồn lên Lâu đài.
+- Bước lấy tài nguyên tính đúng số còn thiếu cho việc kế tiếp, mũi tên chỉ cây, tảng đá, bãi đất sét gần nhất. Làng tặng sẵn 2 thép và 2 thủy tinh nên không cần IRON, COAL, FORGE, SAND.
+- **⚡ Nâng nhanh** (bảng lõi thành, dùng được cả ở Chiến dịch): thợ tự chế ván, khối đá, gạch, tường, cổng, mái vòm, tháp góc còn thiếu từ tài nguyên thô rồi tự nâng lõi (`world.quickCore()`). Trong phần tập, thợ chế nhanh gấp 4.
+- Từ học trong phần tập không ghi vào hồ sơ, vào Chiến dịch bé vẫn học các từ đó như cũ. Có lưu, nạp (nút Chơi tiếp) như các màn khác. Xong thì có màn "Xây xong Lâu đài!" với nút Vào Chiến dịch, Tập lại.
+- Mai Ca (app robot) khen mỗi khi bé sang bước mới (bước 2–17).
+- Mã: `LH.TUTORIAL` trong `data.js`; `computeTutorial()`, `quickCore()`, chế độ `mode: "tutorial"` trong `world.js`; bot kiểm tra `node tools/test-tutorial.js` (chỉ làm theo khung hướng dẫn, phải tới Lâu đài).
+
 ## Chạy thử
 - `node letterhold/serve.js` → http://localhost:5220 (hoặc chọn `letterhold` trong `.claude/launch.json`).
 - Trang thử riêng: `/dev/audio-demo.html` (nhạc, hiệu ứng), `/dev/render-preview.html` (vẽ), `/dev/ui-preview.html` (giao diện).
@@ -29,6 +38,7 @@ Màn 1 có khung hướng dẫn 9 bước ở đáy màn: nhặt chữ W O O D �
 ## Kiểm thử bằng node
 - `node letterhold/tools/test-mapgen.js` – sinh 10 map chiến dịch + 16 map Vô tận, kiểm liên thông, cổng, tài nguyên bắt buộc, chữ, kinh tế. `--ascii N` in map màn N.
 - `node letterhold/tools/test-siege.js` – các ca công thành.
+- `node letterhold/tools/test-tutorial.js` – bot làm đúng theo từng câu hướng dẫn của Tập xây thành, báo thời gian từng bước, phải xây xong Lâu đài.
 - `node letterhold/tools/test-play.js 1 10 --slow 0.6` – bot chơi tự động từng màn (đi chậm 60%, có lúc đứng nghỉ giống trẻ em) để kiểm cân bằng.
 
 ## Bản Android (APK)

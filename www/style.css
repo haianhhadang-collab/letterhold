@@ -412,3 +412,8 @@ body {
 #hudL.placing #vocab { display: none; }
 #vocab .vdone { font-size: 11px; color: #4a3520; padding: 3px 2px 1px; line-height: 20px; }
 #vocab .vdw { display: inline-block; margin: 1px 2px; padding: 0 5px; border: 1px solid rgba(74, 42, 16, .35); border-radius: 8px; background: rgba(255,255,255,.7); font: inherit; font-size: 11px; font-weight: 700; color: #2b1a0c; cursor: pointer; }
+
+/* Nút Tập xây thành ở màn chính khi bé chưa tập (bản 1.4) */
+.btn.tut-new { animation: tutGlow 1.6s ease-in-out infinite; }
+@keyframes tutGlow { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.04); } }
+.tut-done { font-size: 17px; font-weight: 800; text-align: center; color: var(--wood-d); margin: 4px 0 6px; line-height: 1.3; }

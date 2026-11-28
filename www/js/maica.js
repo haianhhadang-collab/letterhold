@@ -39,7 +39,8 @@
     var b = d && d.step | 0;
     if (b <= buocCao) return;
     buocCao = b;
-    if (b >= 2 && b <= 7) maiCa("buoc");
+    var tap = LH.state && LH.state.mode === "tutorial";   // Tập xây thành: khen mọi bước từ 2 tới 17
+    if (b >= 2 && (b <= 7 || tap)) maiCa("buoc");
   });
   // hết màn
   LH.bus.on("won", function () { maiCa("thang"); });
