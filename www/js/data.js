@@ -108,10 +108,10 @@ LH.CRAFT_QUEUE_MAX = 5;
 // ---------- Lõi thành ----------
 // Lõi chiếm 3×3 ô. Cấp lõi KHÔNG mang qua màn; màn mới bắt đầu ở cấp = (cấp lõi cao nhất đã có bản vẽ) − 1, tối thiểu Trại.
 LH.CORE_LEVELS = [
-  { key: "camp",     name: "Trại",      word: null,       cost: {},                                        hp: 700,  dp: 20,  territory: 9,  prodCap: 3, upgCap: 1, command: 0.20 },
-  { key: "fort",     name: "Đồn",       word: "FORT",     cost: { block: 20, plank: 10 },                  hp: 900,  dp: 60,  territory: 12, prodCap: 5, upgCap: 2, command: 0.20 },
-  { key: "castle",   name: "Lâu đài",   word: "CASTLE",   cost: { wallpart: 4, gatepart: 1, dome: 1, corner: 4 }, hp: 1700, dp: 150, territory: 16, prodCap: 8, upgCap: 3, command: 0.30 },
-  { key: "fortress", name: "Pháo đài",  word: "FORTRESS", cost: { frame: 2, wallpart: 4, steel: 20 },      hp: 3000, dp: 300, territory: 20, prodCap: 10, upgCap: 4, command: 0.30 }
+  { key: "camp",     name: "Trại",      word: null,       cost: {},                                        size: 3, hp: 700,  dp: 20,  territory: 9,  prodCap: 3, upgCap: 1, command: 0.20 },
+  { key: "fort",     name: "Đồn",       word: "FORT",     cost: { block: 20, plank: 10 },                  size: 5, hp: 900,  dp: 60,  territory: 12, prodCap: 5, upgCap: 2, command: 0.20 },
+  { key: "castle",   name: "Lâu đài",   word: "CASTLE",   cost: { wallpart: 4, gatepart: 1, dome: 1, corner: 4 }, size: 7, hp: 1700, dp: 150, territory: 16, prodCap: 8, upgCap: 3, command: 0.30 },
+  { key: "fortress", name: "Pháo đài",  word: "FORTRESS", cost: { frame: 2, wallpart: 4, steel: 20 },      size: 7, hp: 3000, dp: 300, territory: 20, prodCap: 10, upgCap: 4, command: 0.30 }
 ];
 // upgCap: cấp khí cụ cao nhất cho phép. Khí cụ thường cấp 3 cần Lâu đài (upgCap 3); khí cụ cơ khí cấp 3 cần Pháo đài (upgCap 4 → cho phép mech cấp 3).
 

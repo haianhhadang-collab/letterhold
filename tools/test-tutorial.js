@@ -21,7 +21,7 @@ function heroIdle() { return !s.hero.path.length && !s.hero.action; }
 function placeOven() {
   var c = s.core;
   for (var r = 3; r <= 8; r++) for (var dy = -r; dy <= r; dy++) for (var dx = -r; dx <= r; dx++) {
-    var x = c.x + 1 + dx, y = c.y + 1 + dy;
+    var x = Math.floor(c.x + c.size / 2) + dx, y = Math.floor(c.y + c.size / 2) + dy;
     if (W.canPlace("oven", x, y).ok) return W.quickBuild("oven", x, y);
   }
   return { ok: false, reason: "không có chỗ đặt lò" };
@@ -32,8 +32,8 @@ function act(g) {
   if (g.button === "bBuild") { var rb = placeOven(); if (!rb.ok) console.log("  xây lò lỗi:", rb.reason); return; }
   if (g.button === "home") { W.heroHome(); return; }
   if (!g.target) return;
-  var c = s.core, onCore = Math.abs(g.target.x - (c.x + 1.5)) < 0.01 && Math.abs(g.target.y - (c.y + 1.5)) < 0.01;
-  if (onCore && g.home) { if (heroIdle()) W.heroGo(Math.floor(c.x + 1), Math.floor(c.y + 3)); return; }
+  var c = s.core, onCore = Math.abs(g.target.x - (c.x + c.size / 2)) < 0.01 && Math.abs(g.target.y - (c.y + c.size / 2)) < 0.01;
+  if (onCore && g.home) { if (heroIdle()) W.heroGo(Math.floor(c.x + c.size / 2), c.y + c.size); return; }
   if (onCore) {
     if (/Nâng/.test(g.text) && !s.pendingCore) { var rc = W.quickCore(); if (!rc.ok) console.log("  nâng lõi lỗi:", rc.reason); }
     return;

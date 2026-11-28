@@ -34,6 +34,11 @@ Ghi mọi quyết định và giả định của tổng đạo diễn (Claude) 
 - D8 (27/11): Thay emoji mới (🪵 🪨 🪤 🧱 🟫 🟧 🟡) bằng emoji cũ có sẵn trên Android 8 và Windows (🌲 ⛰ ⚠ 🏛 🏺 📦 ⚗ 🔲 ☄).
 - D9 (27/11): Giọng đọc làm sẵn 56 tệp MP3 bằng giọng Microsoft Zira (SAPI) + ffmpeg; TTS của máy chỉ là dự phòng.
 - D11 (28/11): Màu mũi tên hướng dẫn là hồng tím #ff2bd6 viền trắng: bản đồ đã có xanh lá (cỏ), xanh dương (nước), xám (đá), vàng (chữ), đỏ (địch, cổng), nâu (công trình), nên hồng tím là màu duy nhất không trùng. Bảng từ vựng dùng emoji làm hình (đã có sẵn, chạy offline, không tăng cỡ APK).
+- D15 (28/11, bản 1.7):
+  - (a) Kích thước thành dùng số lẻ 3 → 5 → 7 để tâm thành không đổi (`base + 1.5`): mũi tên, camera, công thành vẫn nhắm đúng chỗ.
+  - (b) Dành sẵn vùng 7×7 cho thành ngay từ đầu, không cho xây vào. Cách này chắc hơn việc dời hay phá công trình của bé lúc thành nở ra. Bản đồ vốn đã để đất quanh căn cứ (bán kính 6) xây được.
+  - (c) Pháo đài giữ 7×7 để thành không quá to so với màn hình điện thoại.
+  - (d) Màn nâng thành chỉ dùng hạt, vòng và dải chữ tự vẽ, không thêm tệp ảnh hay âm thanh, nên APK gần như không to thêm.
 - D14 (28/11, bản 1.6):
   - (a) Lớp làm tối chỉ bật ở Tập xây thành và màn 1, trong pha xây. Lớp này không chặn chạm, để bé không bao giờ bị kẹt vì lỡ chạm chỗ khác, và tự tắt khi nhân vật đang đi, để bé thấy đường.
   - (b) Chọn canvas thay SVG mask: mask không vẽ lại sau khi ẩn rồi hiện lại (thấy trên Chrome), mà WebView Android cũng là Chrome.

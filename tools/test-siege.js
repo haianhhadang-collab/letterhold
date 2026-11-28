@@ -53,14 +53,14 @@ function addB(st, type, x, y) {
   return b;
 }
 function ring(st, type, r) {   // vòng công trình bán kính Chebyshev r quanh tâm lõi (24,24)
-  var c = st.core, cx = c.x + 1, cy = c.y + 1, out = [];
+  var c = st.core, cx = Math.floor(c.x + c.size / 2), cy = Math.floor(c.y + c.size / 2), out = [];
   for (var y = cy - r; y <= cy + r; y++) for (var x = cx - r; x <= cx + r; x++) {
     if (Math.max(Math.abs(x - cx), Math.abs(y - cy)) !== r) continue;
     out.push(addB(st, type, x, y));
   }
   return out;
 }
-function cheb(st, e) { var c = st.core; return Math.max(Math.abs(e.x - (c.x + 1.5)), Math.abs(e.y - (c.y + 1.5))); }
+function cheb(st, e) { var c = st.core; return Math.max(Math.abs(e.x - (c.x + c.size / 2)), Math.abs(e.y - (c.y + c.size / 2))); }
 
 // Stub world tối thiểu
 var destroyedN = 0;

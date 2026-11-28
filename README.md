@@ -65,6 +65,24 @@ Chi tiết lượt chơi thử ở `CHOI-THU-2026-11-28.md`.
   - Viền kiểu nhãn dán (viền tối trong, viền đỏ ngoài), vòng đỏ nhấp nháy dưới chân.
   - Kỵ Sói Xám đổi tên thành Kỵ Sói Tím cho khớp màu.
 
+## Thành lớn dần, màn nâng thành hoành tráng (bản 1.7)
+- **Thành mở rộng diện tích:**
+  - Lõi thành to dần theo cấp: Trại 3×3 → Đồn 5×5 → Lâu đài 7×7 (Pháo đài giữ 7×7). Tâm thành không đổi (`CORE_LEVELS[i].size`).
+  - Thành lớn có sân trong và vòng tường bao: Đồn là hàng rào gỗ có chòi canh mái đỏ; Lâu đài là tường đá răng cưa, 4 tháp tròn mái xanh, cổng viền vàng, cờ; Pháo đài là tường thép có tháp đèn.
+- **Đất của thành:**
+  - Vùng 7×7 quanh căn cứ được dọn sẵn khi vào màn: đất phẳng, không cây đá; chữ nằm trong vùng này được dời ra ngoài.
+  - Không cho xây công trình khác vào vùng này ("Đất dành cho thành lớn lên"), nên thành nở ra không đè lên gì.
+  - Bản lưu cũ có công trình nằm trong vùng này thì được hoàn đủ nguyên liệu.
+  - Khi thành nở ra, nhân vật, lính địch và lính phe mình đứng trong chỗ mới được đưa ra ngoài.
+- **Màn nâng thành (khoảng 3,6 giây):**
+  1. Tia sáng bay vào thành, thành rung và trắng dần, camera kéo về và phóng gần.
+  2. Tiếng nổ: lóe trắng cả màn hình, 3 vòng sóng, bụi tung quanh chân tường mới, đá và sao bay.
+  3. Thành mới mọc vụt lên rồi nảy nhẹ.
+  4. Cột ánh vàng, 6 đợt pháo hoa, vòng lãnh thổ nét đứt nở từ cỡ cũ ra cỡ mới.
+  5. Giữa màn hình hiện dải chữ lớn "🏰 LÂU ĐÀI!" có tia sáng xoay và dòng "Thành lớn hơn, có tường vây mới, lãnh thổ rộng ra!".
+  - Trong lúc này lớp làm tối và các thông báo nhỏ tạm ẩn. Phần tập chờ màn này xong mới hiện màn "Xây xong Lâu đài!".
+- **Chạm vào thành** khi hướng dẫn đang chỉ chỗ khác thì nhân vật đi vòng qua thành tới đích, không mở bảng thành.
+
 ## Chạy thử
 - `node letterhold/serve.js` → http://localhost:5220 (hoặc chọn `letterhold` trong `.claude/launch.json`).
 - Trang thử riêng: `/dev/audio-demo.html` (nhạc, hiệu ứng), `/dev/render-preview.html` (vẽ), `/dev/ui-preview.html` (giao diện).

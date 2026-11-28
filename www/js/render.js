@@ -933,7 +933,59 @@
     s = t[lv] = mkB(size, BTALL[type] || 50, function (c) { fn(c, lv); });
     return s;
   }
-  function spCore(cl) { var s = SP.core[cl]; if (!s) s = SP.core[cl] = mkB(3, BTALL["core" + cl], function (c) { BDRAW["core" + cl](c, cl); }); return s; }
+  function coreSize(cl) { var d = LH.CORE_LEVELS[cl]; return (d && d.size) || 3; }
+  function spCore(cl) {
+    var s = SP.core[cl]; if (s) return s;
+    var sz = coreSize(cl);
+    s = SP.core[cl] = mkB(sz, BTALL["core" + cl] + (sz > 3 ? 10 : 0), function (c) {
+      if (sz > 3) coreOuter(c, sz, cl, false);
+      BDRAW["core" + cl](c, cl);
+      if (sz > 3) coreOuter(c, sz, cl, true);
+    });
+    return s;
+  }
+  // bản 1.7: thành lớn lên có sân và vòng tường bao quanh (Đồn: hàng rào gỗ; Lâu đài: tường đá, tháp góc; Pháo đài: tường thép)
+  function coreOuter(c, sz, cl, front) {
+    var hf = sz / 2 - 0.06, w = hf - 0.16, t = 0.13, i, u, k;
+    var st = cl >= 3 ? { wall: "#7f8b99", top: "#a9b4c2", ground: "#66707c", h: 28 } : cl === 2 ? { wall: STONE, top: "#c4c9d0", ground: "#b8b0a0", h: 26 } : { wall: WOOD, top: WOODL, ground: "#c9a877", h: 18 };
+    function corner(cu, cv) {
+      if (cl === 1) { box(c, cu - 0.24, cv - 0.24, cu + 0.24, cv + 0.24, 2, 34, WOODD); pyramid(c, cu - 0.3, cv - 0.3, cu + 0.3, cv + 0.3, 34, 14, ROOFR); var p1 = iso(cu, cv, 48); pennant(c, p1[0], p1[1], 10, "#ffd34d"); return; }
+      if (cl === 2) { cyl(c, cu, cv, 0.36, 2, 46, STONE); cren(c, cu - 0.26, cv - 0.26, cu + 0.26, cv + 0.26, 46, 0.06, 5, STONE); cone(c, cu, cv, 0.4, 50, 26, ROOFB); var p2 = iso(cu, cv, 76); flag(c, p2[0], p2[1], 12, "#e53935", true); return; }
+      cyl(c, cu, cv, 0.36, 2, 48, st.wall); cyl(c, cu, cv, 0.4, 48, 54, "#4f5864");
+      var p3 = iso(cu, cv, 58); glow(c, p3[0], p3[1], 16, "#7ff3ff", 0.6); ell(c, p3[0], p3[1], 5, 4.5, "#bfffff", OUT, 0.8);
+    }
+    function wallU(v) { // tường chạy theo u, tại v
+      box(c, -w, v - t, w, v + t, 2, st.h, st.wall);
+      if (cl === 1) { for (u = -w + 0.1; u <= w; u += 0.26) { var a = iso(u, v + t, st.h); poly(c, [[a[0] - 4, a[1] + 2], [a[0], a[1] - 6], [a[0] + 4, a[1] + 2]], WOODL, OUT, 0.6); } }
+      else cren(c, -w + 0.2, v, w - 0.2, v, st.h, 0.07, 6, st.top);
+    }
+    function wallV(uu) { // tường chạy theo v, tại u
+      box(c, uu - t, -w, uu + t, w, 2, st.h, st.wall);
+      if (cl === 1) { for (u = -w + 0.1; u <= w; u += 0.26) { var a = iso(uu + t, u, st.h); poly(c, [[a[0] - 4, a[1] + 2], [a[0], a[1] - 6], [a[0] + 4, a[1] + 2]], WOODL, OUT, 0.6); } }
+      else cren(c, uu, -w + 0.2, uu, w - 0.2, st.h, 0.07, 6, st.top);
+    }
+    if (!front) {
+      // sân trong và lối đi lát từ cổng vào
+      box(c, -hf, -hf, hf, hf, -3, 2, st.ground);
+      quadT(c, 1.4, -0.42, w, 0.42, 2.2, cl >= 3 ? "#8a96a4" : cl === 2 ? "#d8d0bf" : "#dcc49a");
+      quadT(c, -0.42, 1.4, 0.42, w, 2.2, cl >= 3 ? "#8a96a4" : cl === 2 ? "#d8d0bf" : "#dcc49a");
+      // bụi cây, thùng hàng trong sân cho sinh động
+      if (cl <= 2) { for (k = 0; k < 4; k++) { var bx = [-w + 0.55, w - 0.55, -w + 0.55, 1.9][k], by = [-w + 0.55, -w + 0.55, w - 0.55, -1.9][k]; var bp = iso(bx, by, 2); ell(c, bp[0], bp[1] - 5, 7, 5.5, "#4caf50", "#2e7d32", 0.8); } }
+      wallU(-w); wallV(-w); corner(-w, -w); corner(w, -w); corner(-w, w);
+      return;
+    }
+    // tường trước, cổng chính ở mặt u = +w và mặt v = +w
+    wallU(w); wallV(w);
+    var gh = Math.round(st.h * 0.72);
+    quadR(c, w + t, -0.42, 0.42, 2, gh, cl >= 3 ? "#2a3340" : "#3b2418", OUT); quadR(c, w + t, -0.34, 0.34, gh - 3, gh, GOLD);
+    quadL(c, w + t, -0.42, 0.42, 2, gh, cl >= 3 ? "#2a3340" : "#3b2418", OUT); quadL(c, w + t, -0.34, 0.34, gh - 3, gh, GOLD);
+    if (cl >= 2) {
+      // cờ dài trên tường trước
+      for (i = -1; i <= 1; i += 2) { var fl = iso(w + t, i * (w * 0.55), st.h); flag(c, fl[0], fl[1], 16, i < 0 ? "#e53935" : "#ffd34d", true); var fr = iso(i * (w * 0.55), w + t, st.h); flag(c, fr[0], fr[1], 16, i < 0 ? "#3f7fd6" : "#e53935", true); }
+    }
+    if (cl >= 3) for (u = -w + 0.3; u < w - 0.3; u += 0.5) { quadR(c, w + t, u, u + 0.25, 10, 14, "#f2c230"); quadL(c, w + t, u, u + 0.25, 10, 14, "#f2c230"); }
+    corner(w, w);
+  }
   function spNode(kind, ok, v) {
     var t = SP.node[kind]; if (!t) t = SP.node[kind] = [[], []];
     var k = ok ? 1 : 0, vv = kind === "tree" && ok ? v % 3 : 0;
@@ -1355,12 +1407,84 @@
         break;
     }
   };
+  // ---------- Màn nâng thành (bản 1.7): tụ sáng → nổ → thành mới mọc lên → cột sáng, pháo hoa, lãnh thổ nở ----------
+  var cfx = null, CFX_LEN = 3.6, CFX_BOOM = 0.75;
+  function startCoreFx(d) {
+    cfx = { t: 0, x: d.x, y: d.y, size: d.size || 3, size0: d.size0 || 3, terr0: d.terr0 || 9, terr1: d.terr1 || 12, lv: d.level, boom: false, fw: 0, zoom0: R.cam.zoom };
+    following = false; R.centerOn(d.x, d.y);
+  }
+  R.coreFxActive = function () { return !!cfx; };
+  function easeBack(p) { var s = 1.9; p -= 1; return p * p * ((s + 1) * p + s) + 1; }
+  function coreRise() { // hệ số co giãn khi vẽ lõi
+    if (!cfx) return null;
+    if (cfx.t < CFX_BOOM) { var j = Math.sin(cfx.t * 60) * cfx.t * 2.2; return { sx: 1, sy: 1, dx: j, glow: cfx.t / CFX_BOOM }; }
+    var p = clamp((cfx.t - CFX_BOOM) / 0.75, 0, 1);
+    return { sx: 0.8 + 0.2 * easeBack(p), sy: 0.25 + 0.75 * easeBack(p), dx: 0, glow: 1 - p };
+  }
+  function updateCoreFx(dt) {
+    if (!cfx) return;
+    var t0 = cfx.t; cfx.t += dt;
+    toW(cfx.x, cfx.y); var wx = _wx, wy = _wy, i, a, sp, half = cfx.size / 2, k;
+    if (cfx.t < CFX_BOOM) {
+      // tụ sáng: tia sáng bay vào thành, rung nhẹ
+      if (Math.random() < 0.9) { a = rnd(0, PI2); var r0 = rnd(90, 150); part(KP.sparkle, wx + Math.cos(a) * r0, wy - 30 + Math.sin(a) * r0 * 0.5, -Math.cos(a) * r0 * 1.4, -Math.sin(a) * r0 * 0.7, 0, 0.6, rnd(10, 15), -6); }
+      R.shake(1.5 + cfx.t * 3, 0.1);
+      R.cam.zoom += (cfx.zoom0 * 1.12 - R.cam.zoom) * Math.min(1, dt * 3);
+    } else if (!cfx.boom) {
+      cfx.boom = true; cfx.flash = 1;
+      R.shake(10, 0.8);
+      ring(wx, wy, 0.3, half + 1.5, 0.7, "#ffffff", 6); ring(wx, wy, 0.2, half + 3.5, 1.0, "#ffd34d", 5); ring(wx, wy, 0.1, half + 6, 1.3, "#ff9f43", 4);
+      // bụi tung quanh chân tường mới
+      for (k = 0; k < 40; k++) {
+        var e = (k / 40) * 4, side = Math.floor(e), f = e - side, uu = side === 0 ? -half + f * 2 * half : side === 1 ? half : side === 2 ? half - f * 2 * half : -half;
+        var vv = side === 0 ? -half : side === 1 ? -half + f * 2 * half : side === 2 ? half : half - f * 2 * half;
+        toW(cfx.x + uu, cfx.y + vv); a = Math.atan2(_wy - wy, _wx - wx);
+        part(KP.dust, _wx, _wy, Math.cos(a) * rnd(40, 90), Math.sin(a) * rnd(20, 45) - 20, -12, rnd(0.8, 1.3), rnd(16, 26), 22);
+      }
+      for (k = 0; k < 16; k++) { a = rnd(0, PI2); sp = rnd(80, 200); var db = part(KP.debris, wx, wy - 20, Math.cos(a) * sp, -rnd(150, 300), 420, rnd(0.8, 1.2), rnd(3, 5), 0, k % 2 ? "#aab0b8" : "#ffd34d"); db.fade = false; }
+      for (k = 0; k < 24; k++) part(KP.star, wx + rnd(-60, 60), wy - rnd(10, 80), rnd(-40, 40), rnd(-200, -90), 60, rnd(1, 1.6), rnd(12, 18), -4);
+    }
+    // pháo hoa nhiều đợt trên trời
+    var FW = [1.0, 1.3, 1.6, 1.9, 2.25, 2.6];
+    while (cfx.fw < FW.length && cfx.t >= FW[cfx.fw]) {
+      var fx = wx + rnd(-150, 150), fy = wy - rnd(70, 135), col = CONF[cfx.fw % CONF.length];
+      part(KP.flash, fx, fy, 0, 0, 0, 0.3, 50, 160);
+      ring(fx, fy, 0.1, 1.6, 0.5, col, 4);
+      for (i = 0; i < 30; i++) { a = i / 30 * PI2; sp = rnd(110, 180); var q = part(KP.confetti, fx, fy, Math.cos(a) * sp, Math.sin(a) * sp, 120, rnd(1.0, 1.5), rnd(6, 9), 0, i % 3 ? col : "#ffffff"); q.fade = true; }
+      for (i = 0; i < 12; i++) { a = i / 12 * PI2; part(KP.sparkle, fx, fy, Math.cos(a) * 120, Math.sin(a) * 120, 60, rnd(0.8, 1.1), rnd(18, 24), -8); }
+      for (i = 0; i < 6; i++) { a = rnd(0, PI2); part(KP.star, fx, fy, Math.cos(a) * 60, Math.sin(a) * 60, 40, 1.0, 20, -6); }
+      cfx.fw++;
+    }
+    if (cfx.flash > 0) cfx.flash = Math.max(0, cfx.flash - dt * 1.8);
+    if (cfx.t > CFX_BOOM) R.cam.zoom += (cfx.zoom0 - R.cam.zoom) * Math.min(1, dt * 2);
+    if (cfx.t >= CFX_LEN) { R.cam.zoom = cfx.zoom0; cfx = null; following = true; }
+  }
+  function drawCoreFx() { // vẽ trong toạ độ thế giới: cột sáng, vòng lãnh thổ nở
+    if (!cfx || cfx.t < CFX_BOOM) return;
+    toW(cfx.x, cfx.y); var wx = _wx, wy = _wy, u = cfx.t - CFX_BOOM, al = Math.max(0, 1 - u / 2.4);
+    if (al > 0) {
+      var bw = 24 + cfx.size * 14, g = ctx.createLinearGradient(0, wy - 520, 0, wy);
+      g.addColorStop(0, "rgba(255,240,170,0)"); g.addColorStop(0.6, "rgba(255,226,120," + (0.55 * al).toFixed(3) + ")"); g.addColorStop(1, "rgba(255,255,230," + (0.85 * al).toFixed(3) + ")");
+      ctx.fillStyle = g; ctx.fillRect(wx - bw / 2, wy - 520, bw, 520);
+      ctx.fillStyle = "rgba(255,255,255," + (0.6 * al).toFixed(3) + ")"; ctx.fillRect(wx - bw / 6, wy - 520, bw / 3, 520);
+    }
+    var p = clamp(u / 1.3, 0, 1), rr = cfx.terr0 + (cfx.terr1 - cfx.terr0) * (1 - (1 - p) * (1 - p)), la = u < 2.3 ? 1 : Math.max(0, 1 - (u - 2.3) / 0.6);
+    if (la > 0) {
+      ctx.save(); ctx.globalAlpha = la; if (ctx.setLineDash) ctx.setLineDash([14, 10]); ctx.lineDashOffset = -time * 40;
+      ctx.lineWidth = 5; ctx.strokeStyle = "#ffd34d"; ctx.beginPath(); ctx.ellipse(wx, wy, rr * 45.25, rr * 22.63, 0, 0, PI2); ctx.stroke();
+      ctx.lineWidth = 2; ctx.strokeStyle = "#ffffff"; ctx.stroke(); ctx.restore();
+    }
+  }
+  function drawCoreFlash() { // màn hình lóe trắng lúc nổ
+    if (!cfx || !(cfx.flash > 0)) return;
+    setScreen(); ctx.globalAlpha = Math.min(0.85, cfx.flash); ctx.fillStyle = "#fffbe6"; ctx.fillRect(0, 0, W, H); ctx.globalAlpha = 1;
+  }
   R.shake = function (px, t) { if (px >= shakeAmp * (shakeT / (shakeDur || 1))) { shakeAmp = px; shakeT = t; shakeDur = t; } };
 
   // ======================================================================
   // Bus
   // ======================================================================
-  function bldCenter(type, x, y) { var s = type === "core" ? 3 : (LH.BUILDINGS[type] ? LH.BUILDINGS[type].size : 1); _bcx = x + s / 2; _bcy = y + s / 2; return s; }
+  function bldCenter(type, x, y) { var s = type === "core" ? ((LH.state && LH.state.core && LH.state.core.size) || 3) : (LH.BUILDINGS[type] ? LH.BUILDINGS[type].size : 1); _bcx = x + s / 2; _bcy = y + s / 2; return s; }
   var _bcx = 0, _bcy = 0;
   function findEnemy(id) { var S = LH.state, a = S && S.enemies; if (!a) return null; for (var i = 0; i < a.length; i++) if (a[i].id === id) return a[i]; return null; }
   function findBuilding(id) { var S = LH.state, a = S && S.buildings; if (!a) return null; for (var i = 0; i < a.length; i++) if (a[i].id === id) return a[i]; return null; }
@@ -1390,7 +1514,8 @@
     });
     LH.bus.on("coreHit", function () { R.shake(3, 0.2); });
     LH.bus.on("shout", function (d) { var h = LH.state && LH.state.hero; var x = d && typeof d.x === "number" ? d.x : h && h.x, y = d && typeof d.y === "number" ? d.y : h && h.y; R.fx("shout", x, y); R.shake(2, 0.15); });
-    LH.bus.on("upgrade", function (d) { var b = d && findBuilding(d.id); if (!b) return; var s = bldCenter(b.type, b.x, b.y); R.fx("levelup", _bcx, _bcy, { r: Math.max(0.8, s * 0.6) }); });
+    LH.bus.on("coreUp", function (d) { if (d) startCoreFx(d); });
+    LH.bus.on("upgrade", function (d) { if (d && d.core) return; var b = d && findBuilding(d.id); if (!b) return; var s = bldCenter(b.type, b.x, b.y); R.fx("levelup", _bcx, _bcy, { r: Math.max(0.8, s * 0.6) }); });
     LH.bus.on("enemyDie", function (d) { if (d && typeof d.x === "number") R.fx("poof", d.x, d.y); });
     LH.bus.on("harvest", function (d) {
       if (!d || typeof d.x !== "number") return; var x = tc(d.x), y = tc(d.y);
@@ -1767,7 +1892,14 @@
       case 5:
         if (o.type === "core") s = spCore(clamp(S.coreLevel || 0, 0, 3));
         else s = spBuilding(o.type, clamp(o.level || 1, 1, 3));
-        ds(s, it.x, it.y); it.top = it.y - s.ay + 14;
+        var cr = o.type === "core" ? coreRise() : null;
+        if (cr) { // thành mới mọc lên (bản 1.7)
+          ctx.setTransform(bk * cr.sx, 0, 0, bk * cr.sy, be + bk * (it.x + cr.dx) * (1 - cr.sx) + bk * cr.dx * cr.sx, bf + bk * it.y * (1 - cr.sy));
+          ds(s, it.x, it.y);
+          if (cr.glow > 0) { ctx.globalAlpha = Math.min(1, cr.glow * 0.9); ds(spTint(SP.bw, s, "core" + (S.coreLevel || 0), "#ffffff", 0.8), it.x, it.y); ctx.globalAlpha = 1; }
+          ctx.setTransform(bk, 0, 0, bk, be, bf);
+        } else ds(s, it.x, it.y);
+        it.top = it.y - s.ay + 14;
         if (o.flash > 0) {
           var key = o.type === "core" ? "core" + (S.coreLevel || 0) : o.type + (o.level || 1);
           ctx.globalAlpha = Math.min(1, o.flash * 6); ds(spTint(SP.bw, s, key, "#ffffff", 0.8), it.x, it.y); ctx.globalAlpha = 1;
@@ -2058,11 +2190,14 @@
     // (4) lính bay, đạn, hạt, thanh máu, số nổi
     if (nF) { arr = sortList(fitems, nF); for (i = 0; i < nF; i++) drawEnemy(arr[i], arr[i].o, 0); }
     drawProjectiles(S);
+    updateCoreFx(dt);
+    drawCoreFx();
     drawParts(dt);
     drawBars(S);
     sortBuf.length = 0;
     drawNums(dt);
     drawOverlay(S, dt);
+    drawCoreFlash();
   };
   function drawFlatBuildings(S) {
     var bs = S.buildings || EMPTY, m = curMap, occ = S.occ;

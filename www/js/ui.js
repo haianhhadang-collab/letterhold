@@ -129,8 +129,10 @@ function okResult(r) { return !(r === false || (r && typeof r === "object" && r.
 function reasonOf(r) { return r && typeof r === "object" && r.reason ? r.reason : ""; }
 
 // ---------- Toast ----------
+var bannerUntil = 0;
 ui.toast = function (text, kind) {
   if (!layers.toast || !text) return;
+  if (Date.now() < bannerUntil && kind !== "bad") return;
   // bỏ dòng trùng đang hiện; khi đang mở bảng chỉ giữ 1 dòng để không che bảng
   for (var i = 0; i < layers.toast.childNodes.length; i++) if (layers.toast.childNodes[i].textContent === text) return;
   var t = el("div", "toast " + (kind || ""), text);
@@ -690,6 +692,19 @@ function updateHud(s) {
   if ((ph === "won" || ph === "lost") && !resultShown && mode === "game") scheduleResult();
   hud.pause.disabled = (ph === "won" || ph === "lost");
 }
+// Dải chữ lớn khi nâng thành (bản 1.7)
+function showCoreBanner(d) {
+  if (mode !== "game" || !root) return;
+  var old = root.querySelector(".corebn"); if (old) old.parentNode.removeChild(old);
+  if (layers.toast) clear(layers.toast); bannerUntil = Date.now() + 2800; // thông báo nhỏ không đè lên dải chữ
+  var b = el("div", "corebn");
+  b.appendChild(el("div", "cb-rays"));
+  b.appendChild(el("div", "cb-t", "🏰 " + String(d.name || "").toUpperCase() + "!"));
+  b.appendChild(el("div", "cb-s", d.grew ? "Thành lớn hơn, có tường vây mới, lãnh thổ rộng ra!" : "Thành mạnh hơn, lãnh thổ rộng ra!"));
+  root.appendChild(b);
+  setTimeout(function () { b.classList.add("out"); }, 2600);
+  setTimeout(function () { if (b.parentNode) b.parentNode.removeChild(b); }, 3200);
+}
 // Hỏi lại trước khi gọi địch sớm (bản 1.5): bấm nhầm một lần là mất trọn thời gian xây
 function confirmReady() {
   var s = S(); if (!s) return;
@@ -836,9 +851,9 @@ function placeSuggest() {
   // công trình bắn địch: gợi ý phía cổng địch; trạm chế, nhà: gợi ý phía sau thành
   var gates = (s.map && s.map.gates) || [], guard = !!(p.def && (p.def.gun || p.def.cat === "defense"));
   function gateD(x, y) { var m = 1e9; for (var i = 0; i < gates.length; i++) m = Math.min(m, LH.dist(x, y, gates[i].x, gates[i].y)); return gates.length ? m : 0; }
-  var g0 = gateD(c.x + 1.5, c.y + 1.5);
+  var g0 = gateD(c.x + c.size / 2, c.y + c.size / 2);
   for (var dy = -7; dy <= 7; dy++) for (var dx = -7; dx <= 7; dx++) {
-    var x = c.x + 1 + dx, y = c.y + 1 + dy, cp = wcall("canPlace", p.type, x, y);
+    var x = Math.floor(c.x + c.size / 2) + dx, y = Math.floor(c.y + c.size / 2) + dy, cp = wcall("canPlace", p.type, x, y);
     if (!cp || !cp.ok) continue;
     var sc = rcall("tileToScreen", x + sz / 2, y + sz / 2); if (!sc || !visPt(sc, 60)) continue;
     var r = Math.sqrt(dx * dx + dy * dy), gd = gateD(x + sz / 2, y + sz / 2) - g0;
@@ -849,6 +864,7 @@ function placeSuggest() {
 }
 function spotSpec() {
   var s = S(); if (mode !== "game" || !spotOn(s)) return null;
+  if (LH.render && LH.render.coreFxActive && LH.render.coreFxActive()) return null; // đang mừng nâng thành
   var g = s.guide; if (!g) return null;
   var i;
   if (panel) {
@@ -1273,7 +1289,7 @@ function startPlacing(type, quick) {
   hud.hint.classList.remove("hide"); layers.hud.classList.add("placing");
   // bản 1.5: đưa màn hình về thành và vẽ sẵn vòng lãnh thổ, bé đang ở xa cũng biết chạm vào đâu
   var s = S();
-  if (s && s.core) { rcall("follow", false); rcall("centerOn", s.core.x + 1.5, s.core.y + 1.5); }
+  if (s && s.core) { rcall("follow", false); rcall("centerOn", s.core.x + s.core.size / 2, s.core.y + s.core.size / 2); }
   if (LH.render) LH.render.placeZone = true;
   clear(hud.hint);
   hud.hint.appendChild(el("span", "", bIcon(type) + " " + d.name + (quick ? " (xây nhanh)" : "") + ": chạm ô cỏ trong vòng nét đứt"));
@@ -1704,6 +1720,8 @@ function handleTap(x, y) {
   var tx = Math.floor(t.x), ty = Math.floor(t.y), sn = snapTarget(t.x, t.y);
   // chạm đúng ô công trình thì mở bảng; chạm ô có chữ hay tài nguyên cạnh công trình thì đi lấy
   var b = wcall("buildingAt", tx, ty) || (sn ? null : buildingNear(t.x, t.y));
+  // bản 1.7: thành to ra chắn đường; khi hướng dẫn đang chỉ chỗ khác, chạm vào thành thì đi vòng qua thành chứ không mở bảng
+  if (b && b.type === "core" && gt && !g.core && !g.home && !g.wait) { rcall("follow", true); wcall("heroTap", Math.floor(gt.x), Math.floor(gt.y)); return; }
   if (b) { openBuildingPanel(b); return; }
   if (sn) { tx = sn.x; ty = sn.y; }
   rcall("follow", true);
@@ -1848,6 +1866,7 @@ ui.init = function () {
   if (LH.bus) {
     LH.bus.on("toast", function (d) { if (d) ui.toast(d.text, d.kind); });
     LH.bus.on("error", function (d) { if (d && d.text) ui.toast(d.text, "bad"); });
+    LH.bus.on("coreUp", function (d) { if (d) setTimeout(function () { showCoreBanner(d); }, 750); });
     LH.bus.on("npc", function (d) { if (d && mode === "game") openNpc(d.id); });
     LH.bus.on("won", function () { if (mode === "game") { dirty = true; if (!resultShown) scheduleResult(); } });
     LH.bus.on("lost", function () { if (mode === "game") { dirty = true; if (!resultShown) scheduleResult(); } });

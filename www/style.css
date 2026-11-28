@@ -432,4 +432,17 @@ body {
 #spotTip .st-hand { display: inline-block; font-size: 20px; margin-right: 6px; animation: stHand .7s ease-in-out infinite; }
 @keyframes stHand { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-5px); } }
 @media (max-height: 430px) { #spotTip { font-size: 14px; } }
+/* Bản 1.7: dải chữ lớn khi nâng thành */
+.corebn { position: absolute; left: 50%; top: 16%; transform: translateX(-50%); z-index: 45; pointer-events: none; text-align: center; animation: cbIn .6s cubic-bezier(.2, 1.6, .4, 1) both; }
+.corebn.out { animation: cbOut .6s ease-in forwards; }
+.corebn .cb-rays { position: absolute; left: 50%; top: 50%; width: 360px; height: 360px; margin: -180px 0 0 -180px; border-radius: 50%; z-index: -1;
+  background: repeating-conic-gradient(rgba(255, 228, 120, .55) 0deg 10deg, rgba(255, 228, 120, 0) 10deg 22deg); animation: cbSpin 6s linear infinite;
+  -webkit-mask-image: radial-gradient(circle, #000 30%, transparent 70%); mask-image: radial-gradient(circle, #000 30%, transparent 70%); }
+.corebn .cb-t { font-size: 46px; font-weight: 900; color: #ffe066; white-space: nowrap; letter-spacing: 1px;
+  text-shadow: 0 3px 0 #a0520a, 0 6px 0 #6a3200, 0 0 18px rgba(255, 200, 60, .9), -2px -2px 0 #6a3200, 2px -2px 0 #6a3200, -2px 2px 0 #6a3200, 2px 2px 0 #6a3200; }
+.corebn .cb-s { display: inline-block; margin-top: 6px; padding: 4px 14px; background: rgba(60, 30, 10, .82); border: 2px solid #ffd34d; border-radius: 12px; color: #fff8e1; font-size: 16px; font-weight: 800; white-space: nowrap; }
+@keyframes cbIn { 0% { transform: translateX(-50%) scale(.2); opacity: 0; } 100% { transform: translateX(-50%) scale(1); opacity: 1; } }
+@keyframes cbOut { to { transform: translateX(-50%) translateY(-30px) scale(.9); opacity: 0; } }
+@keyframes cbSpin { to { transform: rotate(360deg); } }
+@media (max-height: 430px) { .corebn .cb-t { font-size: 36px; } .corebn .cb-s { font-size: 13px; } .corebn .cb-rays { width: 280px; height: 280px; margin: -140px 0 0 -140px; } }
 .tut-done { font-size: 17px; font-weight: 800; text-align: center; color: var(--wood-d); margin: 4px 0 6px; line-height: 1.3; }

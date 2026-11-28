@@ -87,6 +87,7 @@
     if (LH.siege && typeof LH.siege.reset === "function") LH.siege.reset();
     for (var k in level.start) s.inv[k] = (s.inv[k] || 0) + level.start[k];
 
+    prepareGrounds();
     // lõi
     var cl = LH.CORE_LEVELS[s.coreLevel];
     var core = mkBuilding("core", map.base.x, map.base.y, 3);
@@ -137,6 +138,58 @@
       if (heroPass(x + dx, y + dy)) return { x: x + dx, y: y + dy };
     }
     return null;
+  }
+
+  // ---------------- Đất của thành (bản 1.7) ----------------
+  // Lõi to dần theo cấp: Trại 3×3 → Đồn 5×5 → Lâu đài 7×7, tâm luôn ở base + 1.5.
+  // Vùng 7×7 quanh căn cứ dành riêng cho thành: dọn sạch cây đá, chữ; không cho xây công trình khác.
+  var GROUND_PAD = 2;
+  function coreSizeOf(cl) { var c = LH.CORE_LEVELS[cl]; return (c && c.size) || 3; }
+  function inGrounds(x, y) { var b = S().map.base; return x >= b.x - GROUND_PAD && x <= b.x + 2 + GROUND_PAD && y >= b.y - GROUND_PAD && y <= b.y + 2 + GROUND_PAD; }
+  W.inGrounds = function (x, y) { return inGrounds(Math.floor(x), Math.floor(y)); };
+  function prepareGrounds() {
+    var s = S(), m = s.map, b = m.base, x, y;
+    for (y = b.y - GROUND_PAD; y <= b.y + 2 + GROUND_PAD; y++) for (x = b.x - GROUND_PAD; x <= b.x + 2 + GROUND_PAD; x++) {
+      if (x < 0 || y < 0 || x >= m.w || y >= m.h) continue;
+      var i = y * m.w + x;
+      if (!m.terrain[i] || !LH.TERRAIN_INFO[m.terrain[i]].build) m.terrain[i] = LH.T.GRASS;
+      var nid = m.nodeAt[i];
+      if (nid >= 0) { var n = nodeById(nid); m.nodeAt[i] = -1; if (n) m.nodes.splice(m.nodes.indexOf(n), 1); }
+    }
+    // chữ nằm trong đất thành thì dời ra ô trống gần nhất
+    m.letters.forEach(function (l) {
+      if (l.taken || !inGrounds(l.x, l.y)) return;
+      for (var r = 1; r < 10; r++) for (var dy = -r; dy <= r; dy++) for (var dx = -r; dx <= r; dx++) {
+        var tx = l.x + dx, ty = l.y + dy;
+        if (inGrounds(tx, ty) || !W.walkable(tx, ty) || nodeAt(tx, ty)) continue;
+        if (m.letters.some(function (o) { return o !== l && !o.taken && o.x === tx && o.y === ty; })) continue;
+        l.x = tx; l.y = ty; return;
+      }
+    });
+  }
+  function rectHit(o, x, y, sz) { return o.x + o.size > x && o.x < x + sz && o.y + o.size > y && o.y < y + sz; }
+  // nở lõi theo cấp hiện tại; dời mọi thứ đang nằm trong chỗ mới (silent: khi nạp bản lưu)
+  function growCore(silent) {
+    var s = S(), c = s.core, ns = coreSizeOf(s.coreLevel); if (!c || ns <= c.size) return false;
+    var m = s.map, b = m.base, nx = b.x - (ns - 3) / 2, ny = b.y - (ns - 3) / 2, moved = [], k, dx, dy;
+    s.buildings.slice().forEach(function (o) {
+      if (o === c || !rectHit(o, nx, ny, ns)) return;
+      var def = LH.BUILDINGS[o.type]; for (k in def.cost) s.inv[k] = (s.inv[k] || 0) + def.cost[k];
+      removeBuilding(o); moved.push(def.name);
+    });
+    s.pending = s.pending.filter(function (p) { return !rectHit({ x: p.x, y: p.y, size: LH.BUILDINGS[p.type].size }, nx, ny, ns); });
+    for (dy = 0; dy < c.size; dy++) for (dx = 0; dx < c.size; dx++) { k = (c.y + dy) * m.w + c.x + dx; if (s.occ[k] === c.id) s.occ[k] = -1; }
+    c.x = nx; c.y = ny; c.size = ns;
+    for (dy = 0; dy < ns; dy++) for (dx = 0; dx < ns; dx++) s.occ[(ny + dy) * m.w + nx + dx] = c.id;
+    s.flowDirty = true;
+    function out(o) { // đưa người, lính ra khỏi tường thành mới
+      if (o.fly || o.x < nx || o.x >= nx + ns || o.y < ny || o.y >= ny + ns) return;
+      var p = nearestWalkable(Math.floor(o.x), Math.floor(o.y)); if (!p) return;
+      o.x = p.x + 0.5; o.y = p.y + 0.5; if (o.path) o.path = []; if (o.action) o.action = null;
+    }
+    out(s.hero); s.enemies.forEach(out); s.allies.forEach(out);
+    if (!silent && moved.length) toast("Thành nở rộng! Đã dời " + moved.join(", ") + " (hoàn lại đủ nguyên liệu)", "info");
+    return true;
   }
 
   // ---------------- Tìm đường A* 8 hướng ----------------
@@ -381,6 +434,7 @@
     if (s.mode !== "tutorial") LH.profile.wordbook[word] = (LH.profile.wordbook[word] || 0) + 1;
     saveProfile();
     LH.bus.emit("spell", { word: word });
+    s.guideT = 0; // bản 1.7: tính lại bước hướng dẫn ngay, nút Sổ từ thôi nháy liền
     if (s.pinned === word) { s.pinned = null; autoPin(); }
     W.computeStats();
     return { ok: true };
@@ -492,7 +546,7 @@
         var r = W.recipeById(q.shift().recipe);
         s.inv[r.out] += r.n;
         LH.bus.emit("craft", { recipe: r.id, out: r.out });
-        if (st === "core" && s.core) LH.bus.emit("harvest", { res: r.out, n: r.n, x: s.core.x + 1.5, y: s.core.y + 1.5 });
+        if (st === "core" && s.core) LH.bus.emit("harvest", { res: r.out, n: r.n, x: s.core.x + s.core.size / 2, y: s.core.y + s.core.size / 2 });
       }
     }
   }
@@ -523,13 +577,14 @@
     var s = S(), m = s.map, def = LH.BUILDINGS[type]; if (!def) return { ok: false, reason: "?" };
     x = Math.floor(x); y = Math.floor(y);
     var size = def.size, cl = LH.CORE_LEVELS[s.coreLevel];
-    var cx = s.core.x + 1.5, cy = s.core.y + 1.5;
+    var cx = s.core.x + s.core.size / 2, cy = s.core.y + s.core.size / 2;
     for (var dy = 0; dy < size; dy++) for (var dx = 0; dx < size; dx++) {
       var tx = x + dx, ty = y + dy;
       if (tx < 0 || ty < 0 || tx >= m.w || ty >= m.h) return { ok: false, reason: "Ra ngoài bản đồ" };
       var t = m.terrain[ty * m.w + tx];
       if (!LH.TERRAIN_INFO[t].build) return { ok: false, reason: "Không xây được trên " + (LH.TERRAIN_INFO[t].name || "chỗ này") };
       if (s.occ[ty * m.w + tx] >= 0) return { ok: false, reason: "Đã có công trình" };
+      if (inGrounds(tx, ty)) return { ok: false, reason: "Đất dành cho thành lớn lên" };
       for (var pi = 0; pi < s.pending.length; pi++) {
         var pp = s.pending[pi], ps = LH.BUILDINGS[pp.type].size;
         if (tx >= pp.x && tx < pp.x + ps && ty >= pp.y && ty < pp.y + ps) return { ok: false, reason: "Thợ đang chuẩn bị xây ở đây" };
@@ -740,8 +795,12 @@
     s.coreLevel++;
     var cl = LH.CORE_LEVELS[s.coreLevel], frac = s.core.hp / s.core.maxHp;
     s.core.maxHp = cl.hp; s.core.hp = Math.max(Math.round(cl.hp * frac), Math.round(cl.hp * 0.5));
-    LH.bus.emit("upgrade", { id: s.core.id, level: s.coreLevel, x: s.core.x + 1.5, y: s.core.y + 1.5, core: true });
-    toast("Thành đã lên " + cl.name + "!", "big");
+    var size0 = s.core.size, grew = growCore();
+    // bản 1.7: báo cho phần vẽ, giao diện làm màn nâng thành hoành tráng
+    LH.bus.emit("coreUp", { level: s.coreLevel, name: cl.name, grew: grew, size0: size0, size: s.core.size, x: s.map.base.x + 1.5, y: s.map.base.y + 1.5,
+      terr0: LH.CORE_LEVELS[s.coreLevel - 1].territory, terr1: cl.territory });
+    LH.bus.emit("upgrade", { id: s.core.id, level: s.coreLevel, x: s.core.x + s.core.size / 2, y: s.core.y + s.core.size / 2, core: true });
+    // (bản 1.7) lời chúc nâng thành hiện bằng dải chữ lớn ở giao diện (sự kiện coreUp)
     W.computeStats();
     return { ok: true };
   };
@@ -878,7 +937,7 @@
         var c = s.core, spot = null, rng = LH.rng(Math.floor(s.t * 100));
         for (var tries = 0; tries < 20 && !spot; tries++) {
           var tx = c.x - 1 + rng.int(0, 4), ty = c.y - 1 + rng.int(0, 4);
-          if ((tx < c.x || tx > c.x + 2 || ty < c.y || ty > c.y + 2) && heroPass(tx, ty) && !nodeAt(tx, ty) && !W.buildingAt(tx, ty)) spot = { x: tx, y: ty };
+          if ((tx < c.x || tx > c.x + c.size - 1 || ty < c.y || ty > c.y + c.size - 1) && heroPass(tx, ty) && !nodeAt(tx, ty) && !W.buildingAt(tx, ty)) spot = { x: tx, y: ty };
         }
         if (spot) { W.addLetter(ch, spot.x, spot.y); if (LH.render && LH.render.fx) LH.render.fx("spark", spot.x + 0.5, spot.y + 0.5); }
         else giveLetter(ch);
@@ -1047,7 +1106,7 @@
   }
   // bản 1.6: trước khi xây hay nâng thành, đưa bé về căn cứ (đứng xa thì bấm Về thành)
   function homeStep(step, why) {
-    var s = S(), c = s.core, cx = c.x + 1.5, cy = c.y + 1.5;
+    var s = S(), c = s.core, cx = c.x + c.size / 2, cy = c.y + c.size / 2;
     if (LH.dist(s.hero.x, s.hero.y, cx, cy) <= 6.5) return null;
     var can = !(s.hero.homeCd > 0);
     return { step: step, text: why + " Trước hết về căn cứ: " + (can ? "bấm Về thành (đang nháy)." : "đi theo mũi tên hồng về thành."),
@@ -1059,7 +1118,7 @@
     // tháp đang chờ thợ chế nguyên liệu (Xây nhanh) cũng tính, để bước hướng dẫn không lùi (bản 1.5)
     var towers = 0, pendT = 0; s.buildings.forEach(function (b) { if (b.type === "tower") towers++; });
     s.pending.forEach(function (p) { if (p.type === "tower") { towers++; pendT++; } });
-    var c = s.core, cx = c.x + 1.5, cy = c.y + 1.5, far = LH.dist(s.hero.x, s.hero.y, cx, cy) > R.commandRadius;
+    var c = s.core, cx = c.x + c.size / 2, cy = c.y + c.size / 2, far = LH.dist(s.hero.x, s.hero.y, cx, cy) > R.commandRadius;
     if (s.phase === "warning") return { step: 8, text: "Quân địch sắp tới từ cổng cắm cờ đỏ (mũi tên đỏ)! " + (far ? "Bấm Về thành (đang nháy) để đứng gần thành: tháp sẽ bắn nhanh hơn." : "Đứng gần thành để tháp bắn nhanh hơn nhé."), button: far ? "home" : null, target: far ? { x: cx, y: cy } : null };
     if (s.phase === "siege" || s.phase === "break") {
       if (far) return { step: 9, text: "Về gần thành để chỉ huy: bấm Về thành (đang nháy).", button: "home", target: { x: cx, y: cy } };
@@ -1117,7 +1176,7 @@
     var nm = LH.RES[best].name.toLowerCase();
     return gatherStep(step, best, (s.inv[best] || 0) + short[best], why + " Còn thiếu " + short[best] + " " + nm + ": chạm vào " + (NODE_WORD[best] || "chỗ có " + nm) + " có mũi tên hồng để lấy");
   }
-  function coreTarget() { var c = S().core; return { x: c.x + 1.5, y: c.y + 1.5 }; }
+  function coreTarget() { var c = S().core; return { x: c.x + c.size / 2, y: c.y + c.size / 2 }; }
   function coreStep(step) {
     var s = S(), info = W.coreInfo(); if (info.max) return null;
     var nm = info.next.name;
@@ -1129,7 +1188,7 @@
   }
   function computeTutorial() {
     var s = S(), g, h = s.tut.h, c = s.tut.c;
-    if (s.phase === "won") return null;
+    if (s.phase === "won" || s.coreLevel >= 2) return null;
     if (s.pendingCore) return { step: s.coreLevel === 0 ? 7 : 17, text: "Thợ đang làm ván, khối đá, gạch, tường… để nâng thành. Chờ một chút nhé! (Bấm Chế để xem tiến độ.)", button: null, target: coreTarget(), wait: true };
     if ((g = wordStep(1, "WOOD"))) return g;
     if (!h.wood) return gatherStep(2, "wood", (s.inv.wood || 0) + 3, "Từ WOOD (gỗ) giúp em chặt cây. Chạm vào cái cây có mũi tên hồng, đứng chờ một chút là có gỗ");
@@ -1192,7 +1251,11 @@
     updateRepair(dt);
     updatePhase(dt);
     updateGuide(dt);
-    if (s.mode === "tutorial" && s.coreLevel >= 2 && s.phase === "build") { setPhase("won"); s.guide = null; LH.bus.emit("won", { tutorial: true }); return; }
+    // bản 1.7: chờ màn nâng thành chạy xong rồi mới hiện màn chiến thắng của phần tập
+    if (s.mode === "tutorial" && s.coreLevel >= 2 && s.phase === "build") {
+      s.tutWinT = s.tutWinT == null ? 3.8 : s.tutWinT - dt;
+      if (s.tutWinT <= 0) { setPhase("won"); s.guide = null; LH.bus.emit("won", { tutorial: true }); return; }
+    }
     for (var i = 0; i < s.buildings.length; i++) { var b = s.buildings[i]; if (b.flash > 0) b.flash -= dt; }
     if (s.phase === "siege" || s.phase === "break" || s.phase === "warning") { if (LH.siege && typeof LH.siege.update === "function") LH.siege.update(dt); }
     s.statT -= dt;
@@ -1235,11 +1298,18 @@
       s = W.newGame(d.mode === "endless" ? { endless: d.endless, placed: d.placed } : d.mode === "tutorial" ? { tutorial: true, placed: d.placed } : { levelIndex: d.levelIndex, placed: d.placed });
       s.t = d.t; s.inv = d.inv; s.done = d.done || {}; s.pinned = d.pinned; s.levelWords.review = d.review || s.levelWords.review; s.warnedByMpt = !!d.warnedByMpt;
       s.coreLevel = d.coreLevel; s.core.maxHp = LH.CORE_LEVELS[s.coreLevel].hp; s.core.hp = d.coreHp;
+      growCore(true);
       s.hero.x = d.hero.x; s.hero.y = d.hero.y;
-      d.buildings.forEach(function (a) { var b = mkBuilding(a[0], a[1], a[2]); b.level = a[3]; b.maxHp = Math.round(LH.BUILDINGS[a[0]].hp * LH.UPGRADE.hpMul[b.level - 1]); b.hp = a[4]; });
+      d.buildings.forEach(function (a) {
+        // bản lưu cũ có công trình nằm trong đất thành: hoàn nguyên liệu thay vì đặt chồng lên thành
+        var sz = LH.BUILDINGS[a[0]].size, hit = false;
+        for (var yy = 0; yy < sz && !hit; yy++) for (var xx = 0; xx < sz && !hit; xx++) if (inGrounds(a[1] + xx, a[2] + yy)) hit = true;
+        if (hit) { var cs = LH.BUILDINGS[a[0]].cost; for (var kk in cs) s.inv[kk] = (s.inv[kk] || 0) + cs[kk]; return; }
+        var b = mkBuilding(a[0], a[1], a[2]); b.level = a[3]; b.maxHp = Math.round(LH.BUILDINGS[a[0]].hp * LH.UPGRADE.hpMul[b.level - 1]); b.hp = a[4]; });
       var m = s.map, byPos = {};
       m.nodes.forEach(function (n) { byPos[n.x + "," + n.y] = n; });
       d.nodes.forEach(function (a) {
+        if (inGrounds(a[2], a[3])) return;
         var n = a[0] ? null : byPos[a[2] + "," + a[3]];
         if (!n) { n = { id: LH.uid() + 100000, kind: a[1], x: a[2], y: a[3], ready: true, regrowAt: 0 }; m.nodes.push(n); m.nodeAt[a[3] * m.w + a[2]] = n.id; }
         if (a[4] > 0) { n.ready = false; n.regrowAt = s.t + a[4]; }

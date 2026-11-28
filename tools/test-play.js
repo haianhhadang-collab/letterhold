@@ -38,7 +38,7 @@ var PRODS = ["lumber", "quarry", "claypit", "ironmine", "coalmine", "sandpit", "
 
 function ringSpots(s) {
   // ô quanh lõi, ưu tiên phía các cổng
-  var c = s.core, cx = c.x + 1.5, cy = c.y + 1.5, out = [];
+  var c = s.core, cx = c.x + c.size / 2, cy = c.y + c.size / 2, out = [];
   for (var r = 3; r <= 9; r++) for (var a = 0; a < 24; a++) {
     var ang = a / 24 * Math.PI * 2, x = Math.floor(cx + Math.cos(ang) * r), y = Math.floor(cy + Math.sin(ang) * r);
     var score = r;
@@ -56,7 +56,7 @@ function findPlace(s, type) {
     var best = null, bd = 1e9, c = s.core;
     s.map.nodes.forEach(function (n) {
       if (def.prod.near.indexOf(n.kind) < 0) return;
-      var d = LH.dist(n.x, n.y, c.x + 1, c.y + 1); if (d > LH.CORE_LEVELS[s.coreLevel].territory) return;
+      var d = LH.dist(n.x, n.y, c.x + c.size / 2, c.y + c.size / 2); if (d > LH.CORE_LEVELS[s.coreLevel].territory) return;
       for (var dy = -3; dy <= 2; dy++) for (var dx = -3; dx <= 2; dx++) if (d < bd && W.canPlace(type, n.x + dx, n.y + dy).ok) { bd = d; best = { x: n.x + dx, y: n.y + dy }; }
     });
     return best;
