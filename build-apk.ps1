@@ -12,7 +12,9 @@ try {
     .\gradlew.bat assembleRelease --console=plain --no-watch-fs
     if ($LASTEXITCODE -ne 0) { throw "Build loi." }
     Pop-Location
-    $out = Join-Path (Split-Path -Parent $here) "Letterhold.apk"
+    # ban 1.8: moi ban mot tep rieng (Letterhold-1.8.apk...), khong ghi de ban cu
+    $ver = [regex]::Match((Get-Content "$here\android\app\build.gradle" -Raw), 'versionName "([^"]+)"').Groups[1].Value
+    $out = Join-Path (Split-Path -Parent $here) ("Letterhold-" + $ver + ".apk")
     Copy-Item "$here\android\app\build\outputs\apk\release\app-release.apk" $out -Force
     Write-Host "Xong: $out"
 } finally {

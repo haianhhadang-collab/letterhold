@@ -572,6 +572,26 @@
       var tr = trimOf(lv); if (tr) { stripeL(c, 0.38, -0.38, 0.38, 4, tr); stripeR(c, 0.38, -0.38, 0.38, 4, tr); }
       var t = iso(-0.32, -0.32, 8); lvlFlag(c, t[0], t[1], lv);
     },
+    flak: function (c, lv) { // súng phòng không: bệ bê tông, mâm xoay, hai nòng dài chĩa lên trời, đĩa ra-đa (bản 1.8)
+      slab(c, 1, "#9aa3ad");
+      box(c, -0.4, -0.4, 0.4, 0.4, 2, 9, "#6b7a5a");
+      for (var sb = -0.3; sb <= 0.31; sb += 0.3) { var sp = iso(0.4, sb, 5); ell(c, sp[0] + 1, sp[1], 3.2, 2.2, "#c9b98a", OUT, 0.5); }
+      cyl(c, 0, 0, 0.3, 9, 15, "#4f5d43");
+      var tr = trimOf(lv); if (tr) { var rr = iso(0, 0, 13); c.strokeStyle = tr; c.lineWidth = 1.6; c.beginPath(); c.ellipse(rr[0], rr[1], 17, 8.5, 0, 0, PI); c.stroke(); }
+      box(c, -0.2, -0.22, 0.12, 0.22, 15, 24, "#5f6f50");
+      quadL(c, 0.12, -0.16, 0.16, 17, 22, "#3d4934", OUT);
+      for (var bi = 0; bi < 2; bi++) {
+        var v = bi ? 0.1 : -0.1, b0 = iso(0.05, v, 22), b1 = [b0[0] + 15, b0[1] - 27];
+        line(c, b0, b1, "#1d2219", 4.6); line(c, b0, b1, lv >= 3 ? "#d4a23a" : "#39412f", 3.2);
+        line(c, [b0[0] + 9, b0[1] - 16], [b0[0] + 10.5, b0[1] - 19], "#c7ccd3", 4.2);
+        ell(c, b1[0], b1[1], 1.8, 1.6, "#111", OUT, 0.4);
+      }
+      var ra = iso(-0.28, -0.2, 24); line(c, ra, [ra[0], ra[1] - 12], "#3a3f47", 1.6);
+      c.save(); c.translate(ra[0], ra[1] - 14); c.rotate(-0.5);
+      ell(c, 0, 0, 7, 4, "#e8eef4", OUT, 0.8); ell(c, 0, -0.5, 4.5, 2.4, "#c3ccd6"); line(c, [0, 0], [3, -5], "#3a3f47", 1); ell(c, 3, -5.5, 1.2, 1.2, "#ff5050");
+      c.restore();
+      var t = iso(-0.32, -0.32, 9); lvlFlag(c, t[0], t[1], lv);
+    },
     robotbay: function (c, lv) { // trạm người máy
       slab(c, 1, "#9aa3ad");
       box(c, -0.42, -0.42, 0.42, 0.42, 2, 22, "#7d8b9c");
@@ -599,7 +619,7 @@
     }
   };
   var BTALL = { core0: 90, core1: 80, core2: 100, core3: 100, lumber: 44, quarry: 44, claypit: 34, fishery: 40, ironmine: 44, coalmine: 44, sandpit: 34, oilrig: 64, oven: 56, forge: 60, workshop: 50,
-    fence: 22, wall: 36, gate: 52, tower: 74, guardpost: 46, catapult: 40, flame: 56, crossbow: 34, cannon: 34, rocket: 42, robotbay: 50, laser: 76 };
+    fence: 22, wall: 36, gate: 52, tower: 74, guardpost: 46, catapult: 40, flame: 56, crossbow: 34, cannon: 34, rocket: 42, robotbay: 50, laser: 76, flak: 56 };
 
   // ======================================================================
   // Sprite: node, lính, đồng minh, anh hùng, NPC, chữ, rương, cổng, đạn, hạt

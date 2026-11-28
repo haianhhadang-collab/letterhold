@@ -682,6 +682,15 @@
       var c = W.canPlace(p.type, p.x, p.y);
       if (c.ok) W.place(p.type, p.x, p.y); else toast("Không đặt được " + def.name + ": " + c.reason + " (nguyên liệu đã vào kho)", "warn");
     }
+    if (s.pendingEvo) {
+      var eb = W.getBuilding(s.pendingEvo), ei = eb && W.evolveInfo(eb.id);
+      if (!ei) s.pendingEvo = null;
+      else if (ei.can) { s.pendingEvo = null; doEvolve(eb); }
+      else {
+        var busyE = false; for (var stE in s.craft) if (s.craft[stE].length) busyE = true;
+        if (!busyE) { s.pendingEvo = null; toast("Chưa đủ nguyên liệu để làm " + ei.name, "warn"); }
+      }
+    }
     if (s.pendingCore) {
       var ci = W.coreInfo();
       if (ci.max) s.pendingCore = false;
@@ -721,6 +730,45 @@
     LH.bus.emit("upgrade", { id: b.id, level: b.level, x: b.x + 0.5, y: b.y + 0.5 });
     W.computeStats();
     return { ok: true };
+  };
+
+  // ---------------- Hóa khí cụ (bản 1.8) ----------------
+  // Tháp canh + RADAR → Súng phòng không; Máy bắn đá + ROCKET → Giàn tên lửa. Đổi ngay tại chỗ, giữ cấp.
+  W.evolveInfo = function (id) {
+    var s = S(), b = W.getBuilding(id); if (!b) return null;
+    var ev = LH.EVOLVE[b.type]; if (!ev) return null;
+    var to = LH.BUILDINGS[ev.to], word = to.word;
+    var reason = !learned(word) ? "Cần từ " + word : s.coreLevel < ev.core ? "Cần lõi " + LH.CORE_LEVELS[ev.core].name : !hasAll(ev.cost) ? "Thiếu nguyên liệu" : "";
+    return { to: ev.to, name: to.name, word: word, cost: ev.cost, core: ev.core, can: !reason, reason: reason,
+      quick: !!reason && reason === "Thiếu nguyên liệu" && !!quickPlan(ev.cost), pending: s.pendingEvo === id };
+  };
+  function doEvolve(b) {
+    var s = S(), ev = LH.EVOLVE[b.type], from = b.type, def = LH.BUILDINGS[ev.to];
+    pay(ev.cost);
+    var frac = b.maxHp ? b.hp / b.maxHp : 1;
+    b.type = ev.to; b.cd = 0;
+    b.maxHp = Math.round(def.hp * LH.UPGRADE.hpMul[(b.level || 1) - 1]); b.hp = Math.max(Math.round(b.maxHp * frac), Math.round(b.maxHp * 0.6));
+    LH.bus.emit("evolve", { id: b.id, from: from, to: ev.to, name: def.name, x: b.x + 0.5, y: b.y + 0.5 });
+    LH.bus.emit("upgrade", { id: b.id, level: b.level, x: b.x + 0.5, y: b.y + 0.5, evolve: true });
+    W.computeStats();
+    return { ok: true };
+  }
+  W.evolve = function (id) {
+    var b = W.getBuilding(id), info = W.evolveInfo(id);
+    if (!info) return err("Không hóa được");
+    if (!info.can) return err(info.reason);
+    return doEvolve(b);
+  };
+  // Nâng nhanh: thợ tự chế phần còn thiếu (khối đá, gạch) rồi tự hóa
+  W.quickEvolve = function (id) {
+    var s = S(), info = W.evolveInfo(id); if (!info) return err("Không hóa được");
+    if (info.can) return W.evolve(id);
+    if (s.pendingEvo) return err("Thợ đang chế nguyên liệu cho khí cụ khác");
+    if (info.reason !== "Thiếu nguyên liệu") return err(info.reason);
+    var plan = quickPlan(info.cost); if (!plan) return err("Thiếu tài nguyên thô");
+    queuePlan(plan); s.pendingEvo = id;
+    toast("Thợ đang chế nguyên liệu để làm " + info.name + "…", "info");
+    return { ok: true, pending: true };
   };
 
   function repairCost(b) {
@@ -1068,7 +1116,7 @@
     s.enemies.forEach(function (e) { types[e.type] = (types[e.type] || 0) + 1; });
     var worst = null, n = 0; for (var k in types) if (types[k] > n) { n = types[k]; worst = k; }
     var tips = { ram: ["flame", "catapult"], siegetower: ["flame", "catapult"], shield: ["catapult", "crossbow", "trap"], wolf: ["trap", "guardpost", "fence"],
-      balloon: ["tower", "crossbow", "rocket"], bees: ["laser", "tower"], tank: ["cannon", "laser"], airship: ["rocket", "laser"], sapper: ["moat", "guardpost"],
+      balloon: ["tower", "flak", "crossbow", "rocket"], bees: ["flak", "laser", "tower"], tank: ["cannon", "laser"], airship: ["flak", "rocket", "laser"], sapper: ["moat", "guardpost"],
       slinger: ["catapult", "rocket"], healer: ["crossbow", "cannon"], grunt: ["tower", "trap"], boss1: ["catapult", "crossbow"], boss2: ["laser", "rocket"] };
     if (!worst) return "Xây thêm Tháp canh quanh lõi thành nhé!";
     var opts = (tips[worst] || ["tower"]).filter(function (t) { return typeUnlocked(t); });
@@ -1143,9 +1191,32 @@
     if (s.phase === "build") return { step: 7, text: "Thành đã có 3 tháp canh! Bấm Sẵn sàng! (đang nháy) để gọi địch sớm và được thưởng chữ. Hoặc đi nhặt thêm chữ F E N C E để xây hàng rào.", button: "ready", target: null };
     return null;
   }
-  // ---------------- Tập xây thành: 17 bước tới Lâu đài (bản 1.4) ----------------
+  // ---------------- Tập xây thành: 25 bước tới Lâu đài có khí cụ hiện đại (bản 1.4, bản 1.8 thêm khí cụ bắt buộc) ----------------
   // Mỗi bước tự xong khi bé làm xong việc; bước lấy tài nguyên tính đúng số còn thiếu cho việc kế tiếp.
-  var TUT_TOTAL = 17;
+  var TUT_TOTAL = 25;
+  // xong phần tập khi: Lâu đài + có Súng phòng không + có Giàn tên lửa
+  function tutDone() { var s = S(); return s.coreLevel >= 2 && countType("flak") > 0 && countType("rocket") > 0; }
+  W.tutDone = function () { var s = S(); return !!s && s.mode === "tutorial" && tutDone(); };
+  // bước xây một khí cụ (bắt buộc): đủ đồ thì về thành, bấm Xây; thiếu thì dẫn đi lấy
+  function tutBuildStep(step, type, why) {
+    var s = S(), def = LH.BUILDINGS[type];
+    for (var i = 0; i < s.pending.length; i++) if (s.pending[i].type === type) return { step: step, text: "Thợ đang chuẩn bị nguyên liệu để xây " + def.name + ", chờ chút nhé! Khí cụ sẽ tự mọc lên.", button: null, target: coreTarget(), wait: true };
+    if (!hasAll(def.cost) && !quickPlan(def.cost)) return tutGather(step, rawShort(def.cost), "Cần thêm nguyên liệu để xây " + def.name + ".");
+    var hs = homeStep(step, why); if (hs) return hs;
+    return { step: step, text: why + " Bấm Xây (đang nháy) để xây " + def.name + ".", button: "bBuild", tab: def.cat, build: type,
+      ph: "Bấm nút đang nháy ở " + def.name + ", rồi chạm ô sáng gần thành và bấm ✓.", target: coreTarget() };
+  }
+  // bước hóa khí cụ: chạm vào khí cụ cũ, bấm nút Hóa (đang nháy)
+  function tutEvolveStep(step, from, why) {
+    var s = S(), b = null, ev = LH.EVOLVE[from], to = LH.BUILDINGS[ev.to];
+    for (var i = 0; i < s.buildings.length; i++) if (s.buildings[i].type === from) { b = s.buildings[i]; break; }
+    if (!b) return tutBuildStep(step, from, "Cần có " + LH.BUILDINGS[from].name + " trước đã.");
+    if (s.pendingEvo) return { step: step, text: "Thợ đang chế nguyên liệu để làm " + to.name + ". Chờ một chút nhé!", button: null, target: { x: b.x + 0.5, y: b.y + 0.5 }, wait: true };
+    if (!hasAll(ev.cost) && !quickPlan(ev.cost)) return tutGather(step, rawShort(ev.cost), "Cần thêm nguyên liệu để làm " + to.name + ".");
+    var hs = homeStep(step, why); if (hs) return hs;
+    return { step: step, text: why + " Chạm vào " + LH.BUILDINGS[from].name + ", bấm Hóa (đang nháy).", button: null, bld: b.id, evolve: true,
+      tip: "Chạm vào " + LH.BUILDINGS[from].name, ph: "Bấm nút đang nháy để " + LH.BUILDINGS[from].name + " hóa thành " + to.name + ".", target: { x: b.x + 0.5, y: b.y + 0.5 } };
+  }
   LH.bus.on("harvest", function (d) { var s = S(); if (s && s.mode === "tutorial" && d && !d.auto && LH.RES[d.res]) s.tut.h[d.res] = (s.tut.h[d.res] || 0) + 1; });
   LH.bus.on("craft", function (d) { var s = S(); if (s && s.mode === "tutorial" && d) s.tut.c[d.recipe] = (s.tut.c[d.recipe] || 0) + 1; });
   // bản 1.5: chỉ tính lần khai thác SAU khi học từ, để bước "chặt cây / đập đá / đào sét" luôn được tập (trước đó bé có thể lỡ tay đập đá)
@@ -1188,8 +1259,8 @@
   }
   function computeTutorial() {
     var s = S(), g, h = s.tut.h, c = s.tut.c;
-    if (s.phase === "won" || s.coreLevel >= 2) return null;
-    if (s.pendingCore) return { step: s.coreLevel === 0 ? 7 : 17, text: "Thợ đang làm ván, khối đá, gạch, tường… để nâng thành. Chờ một chút nhé! (Bấm Chế để xem tiến độ.)", button: null, target: coreTarget(), wait: true };
+    if (s.phase === "won" || tutDone()) return null;
+    if (s.pendingCore) return { step: s.coreLevel === 0 ? 7 : 21, text: "Thợ đang làm ván, khối đá, gạch, tường… để nâng thành. Chờ một chút nhé! (Bấm Chế để xem tiến độ.)", button: null, target: coreTarget(), wait: true };
     if ((g = wordStep(1, "WOOD"))) return g;
     if (!h.wood) return gatherStep(2, "wood", (s.inv.wood || 0) + 3, "Từ WOOD (gỗ) giúp em chặt cây. Chạm vào cái cây có mũi tên hồng, đứng chờ một chút là có gỗ");
     if (!c.plank) {
@@ -1202,28 +1273,39 @@
       if ((g = wordStep(6, "FORT"))) return g;
       return coreStep(7);
     }
-    if ((g = wordStep(8, "CLAY"))) return g;
-    if (!h.clay) return gatherStep(9, "clay", (s.inv.clay || 0) + 2, "Thành đã lên Đồn! Từ CLAY (đất sét) giúp em đào đất sét ở bờ sông. Chạm vào bãi đất sét có mũi tên hồng");
-    if ((g = wordStep(10, "FIRE"))) return g;
-    if ((g = wordStep(11, "OVEN"))) return g;
+    // bản 1.8: thành phải có khí cụ để giữ thành, nên xây tháp canh và máy bắn đá là bắt buộc
+    if ((g = wordStep(8, "TOWER"))) return g;
+    if (!countType("tower") && !countType("flak")) return tutBuildStep(9, "tower", "Thành đã lên Đồn! Thành cần khí cụ để bắn quân địch. Tháp canh bắn tên được cả lính bay.");
+    if ((g = wordStep(10, "CATAPULT"))) return g;
+    if (!countType("catapult") && !countType("rocket")) return tutBuildStep(11, "catapult", "Máy bắn đá ném đá thật xa, phá được xe húc và lính khiên.");
+    if ((g = wordStep(12, "CLAY"))) return g;
+    if (!h.clay) return gatherStep(13, "clay", (s.inv.clay || 0) + 2, "Từ CLAY (đất sét) giúp em đào đất sét ở bờ sông. Chạm vào bãi đất sét có mũi tên hồng");
+    if ((g = wordStep(14, "FIRE"))) return g;
+    if ((g = wordStep(15, "OVEN"))) return g;
     if (!countType("oven")) {
       var oc = LH.BUILDINGS.oven.cost;
-      if (s.pending.length) return { step: 12, text: "Thợ đang chuẩn bị đá và gỗ để xây Lò nung, chờ chút nhé!", button: null, target: coreTarget(), wait: true };
-      if (!hasAll(oc) && !quickPlan(oc)) return tutGather(12, rawShort(oc), "Cần thêm nguyên liệu để xây Lò nung.");
-      var hs12 = homeStep(12, "Có lửa (FIRE) và bản vẽ lò (OVEN) rồi!"); if (hs12) return hs12;
-      return { step: 12, text: "Có lửa (FIRE) và bản vẽ lò (OVEN) rồi! Bấm Xây (đang nháy) để xây Lò nung.", button: "bBuild", tab: "station", build: "oven",
+      if (s.pending.length) return { step: 16, text: "Thợ đang chuẩn bị đá và gỗ để xây Lò nung, chờ chút nhé!", button: null, target: coreTarget(), wait: true };
+      if (!hasAll(oc) && !quickPlan(oc)) return tutGather(16, rawShort(oc), "Cần thêm nguyên liệu để xây Lò nung.");
+      var hs12 = homeStep(16, "Có lửa (FIRE) và bản vẽ lò (OVEN) rồi!"); if (hs12) return hs12;
+      return { step: 16, text: "Có lửa (FIRE) và bản vẽ lò (OVEN) rồi! Bấm Xây (đang nháy) để xây Lò nung.", button: "bBuild", tab: "station", build: "oven",
         ph: "Bấm nút đang nháy ở Lò nung, rồi chạm một ô cỏ trong vòng nét đứt quanh thành và bấm ✓.", target: coreTarget() };
     }
     if (!c.brick) {
-      if (s.craft.oven.length) return { step: 13, text: "Gạch đang nung trong lò, chờ một chút nhé!", button: null, target: null, wait: true };
+      if (s.craft.oven.length) return { step: 17, text: "Gạch đang nung trong lò, chờ một chút nhé!", button: null, target: null, wait: true };
       var bc = LH.RECIPES.filter(function (r) { return r.id === "brick"; })[0].in;
-      if (!hasAll(bc)) return tutGather(13, rawShort(bc), "Lò nung cần đất sét để làm gạch.");
-      return { step: 13, text: "Lò nung biến đất sét thành gạch. Bấm Chế (đang nháy).", button: "bCraft", tab: "oven", recipe: "brick", ph: "Bấm ×1 ở Gạch (đang nháy), chờ gạch ra lò.", target: null };
+      if (!hasAll(bc)) return tutGather(17, rawShort(bc), "Lò nung cần đất sét để làm gạch.");
+      return { step: 17, text: "Lò nung biến đất sét thành gạch. Bấm Chế (đang nháy).", button: "bCraft", tab: "oven", recipe: "brick", ph: "Bấm ×1 ở Gạch (đang nháy), chờ gạch ra lò.", target: null };
     }
-    if ((g = wordStep(14, "WALL"))) return g;
-    if ((g = wordStep(15, "GATE"))) return g;
-    if ((g = wordStep(16, "CASTLE"))) return g;
-    return coreStep(17);
+    if ((g = wordStep(18, "WALL"))) return g;
+    if ((g = wordStep(19, "GATE"))) return g;
+    if ((g = wordStep(20, "CASTLE"))) return g;
+    if (s.coreLevel < 2) return coreStep(21);
+    // bản 1.8: nâng khí cụ lên đời mới (bắt buộc)
+    if ((g = wordStep(22, "RADAR"))) return g;
+    if (!countType("flak")) return tutEvolveStep(23, "tower", "Có ra-đa rồi! Tháp canh sẽ hóa thành Súng phòng không, bắn rơi lính bay.");
+    if ((g = wordStep(24, "ROCKET"))) return g;
+    if (!countType("rocket")) return tutEvolveStep(25, "catapult", "Có tên lửa rồi! Máy bắn đá sẽ hóa thành Giàn tên lửa, bắn xa nhất.");
+    return null;
   }
   function updateGuide(dt) {
     var s = S(), tut = s.mode === "tutorial";
@@ -1252,7 +1334,8 @@
     updatePhase(dt);
     updateGuide(dt);
     // bản 1.7: chờ màn nâng thành chạy xong rồi mới hiện màn chiến thắng của phần tập
-    if (s.mode === "tutorial" && s.coreLevel >= 2 && s.phase === "build") {
+    // bản 1.8: phần tập xong khi có Lâu đài, Súng phòng không và Giàn tên lửa
+    if (s.mode === "tutorial" && tutDone() && s.phase === "build" && !s.pendingEvo) {
       s.tutWinT = s.tutWinT == null ? 3.8 : s.tutWinT - dt;
       if (s.tutWinT <= 0) { setPhase("won"); s.guide = null; LH.bus.emit("won", { tutorial: true }); return; }
     }

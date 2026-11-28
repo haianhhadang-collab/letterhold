@@ -19,7 +19,21 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
       - uses: actions/configure-pages@v5
+      # Bản 1.8: giữ các bản web cũ ở /v1.7/… (không ghi đè). Bản cũ lưu game riêng (khóa letterholdv17.) để không lẫn với bản mới.
+      - name: Keep older web versions
+        run: |
+          for v in v1.7; do
+            if git rev-parse -q --verify "refs/tags/$v" >/dev/null; then
+              mkdir -p "old/$v" && git archive "$v" www | tar -x -C "old/$v"
+              rm -rf "old/$v/www/dev"
+              k=$(echo "$v" | tr -d '.')
+              sed -i "s/\"letterhold\./\"letterhold$k./g" "old/$v/www/js/core.js"
+              mv "old/$v/www" "www/$v"
+            fi
+          done
       - name: Remove dev-only pages
         run: rm -rf www/dev
       - uses: actions/upload-pages-artifact@v4

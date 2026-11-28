@@ -191,6 +191,7 @@ function applyPanelGuide() {
   if (k === "craft" && g.recipe) sel = "craft:" + g.recipe;
   else if (k === "build" && g.build) sel = "build:" + g.build;
   else if (k === "building" && g.core) sel = "core";
+  else if (k === "building" && g.evolve && g.bld) sel = "evolve:" + g.bld;
   else if (k === "words" && g.word && !exMode) sel = "word:" + g.word;
   if (!sel) return;
   var t = panel.body.querySelector('[data-g="' + sel + '"]');
@@ -693,6 +694,19 @@ function updateHud(s) {
   hud.pause.disabled = (ph === "won" || ph === "lost");
 }
 // Dải chữ lớn khi nâng thành (bản 1.7)
+// bản 1.8: dải chữ lớn khi khí cụ hóa đời mới
+function showEvoBanner(d) {
+  if (mode !== "game" || !root || !d) return;
+  var old = root.querySelector(".corebn"); if (old) old.parentNode.removeChild(old);
+  if (layers.toast) clear(layers.toast); bannerUntil = Date.now() + 2600;
+  var b = el("div", "corebn");
+  b.appendChild(el("div", "cb-rays"));
+  b.appendChild(el("div", "cb-t", bIcon(d.to) + " " + String(d.name || "").toUpperCase() + "!"));
+  b.appendChild(el("div", "cb-s", bName(d.from) + " đã hóa thành " + d.name + ", bắn xa và mạnh hơn!"));
+  root.appendChild(b);
+  setTimeout(function () { b.classList.add("out"); }, 2400);
+  setTimeout(function () { if (b.parentNode) b.parentNode.removeChild(b); }, 3000);
+}
 function showCoreBanner(d) {
   if (mode !== "game" || !root) return;
   var old = root.querySelector(".corebn"); if (old) old.parentNode.removeChild(old);
@@ -858,6 +872,9 @@ function placeSuggest() {
     var sc = rcall("tileToScreen", x + sz / 2, y + sz / 2); if (!sc || !visPt(sc, 60)) continue;
     var r = Math.sqrt(dx * dx + dy * dy), gd = gateD(x + sz / 2, y + sz / 2) - g0;
     var d = Math.abs(r - (guard ? 2.6 : 3.4)) + (guard ? 0.35 * gd : -0.12 * gd);
+    // bản 1.8: tránh ô nằm khuất sau thành (thành lên Lâu đài 7×7 sẽ che mất khí cụ)
+    var ccx = c.x + c.size / 2, ccy = c.y + c.size / 2;
+    if (x + y + sz < ccx + ccy && Math.abs((x - y) - (ccx - ccy)) < 6.5) d += 4;
     if (d < bd) { bd = d; best = { x: x, y: y }; }
   }
   p.sugg = best; return best;
@@ -865,6 +882,7 @@ function placeSuggest() {
 function spotSpec() {
   var s = S(); if (mode !== "game" || !spotOn(s)) return null;
   if (LH.render && LH.render.coreFxActive && LH.render.coreFxActive()) return null; // đang mừng nâng thành
+  if (bannerUntil > Date.now() - 400) return null; // bản 1.8: đang hiện dải chữ mừng (nâng thành, hóa khí cụ) thì chưa làm tối
   var g = s.guide; if (!g) return null;
   var i;
   if (panel) {
@@ -892,11 +910,13 @@ function spotSpec() {
     var rb = rOf($(BTN_EL[g.button]), 6); if (!rb) return null;
     return { holes: [rb], tip: BTN_TIP[g.button], dim: 0.55 };
   }
+  // bản 1.8: bước chạm vào khí cụ: đưa khí cụ ra giữa màn hình một lần (khỏi bị dải chữ phía trên che)
+  if (g.bld && g.target && spot.cbld !== g.step + ":" + g.bld) { spot.cbld = g.step + ":" + g.bld; rcall("follow", false); rcall("centerOn", g.target.x, g.target.y); }
   if (g.target) {
     var h = s.hero; if ((h.path && h.path.length) || h.action) return null; // đang đi, đang làm thì thôi làm tối
     var p = rcall("tileToScreen", g.target.x, g.target.y), hp = rcall("tileToScreen", h.x, h.y), z = Math.max(0.8, LH.render.cam.zoom || 1);
     var holes = [cOf(hp.x, hp.y - 18, 32 * z)];
-    if (visPt(p, 10)) { holes.push(cOf(p.x, p.y - (g.core || g.home ? 30 : 16), (g.core || g.home ? 62 : 42) * z)); return { holes: holes, tip: g.tip || "Chạm vào đây", dim: 0.5 }; }
+    if (visPt(p, 10)) { holes.push(cOf(p.x, p.y - (g.core || g.home ? 30 : g.bld ? 24 : 16), (g.core || g.home ? 62 : g.bld ? 50 : 42) * z)); return { holes: holes, tip: g.tip || "Chạm vào đây", dim: 0.5 }; }
     return { holes: holes, tip: "Đi theo mũi tên hồng", dim: 0.35 };
   }
   return null;
@@ -1304,7 +1324,18 @@ function stopPlacing() {
   if (hud.confirm) hud.confirm.classList.add("hide");
 }
 function placeTap(tx, ty) {
-  var p = placing, cp = wcall("canPlace", p.type, tx, ty);
+  var p = placing, sz = p.def ? p.def.size || 1 : 1, sg = p.sugg;
+  // bản 1.8: công trình 2×2: chạm vào bất kỳ ô nào của ô sáng gợi ý là đặt đúng chỗ gợi ý;
+  // chạm chỗ khác mà ô chạm làm góc không được thì thử lấy ô chạm làm góc khác
+  if (sg && tx >= sg.x && tx < sg.x + sz && ty >= sg.y && ty < sg.y + sz) { tx = sg.x; ty = sg.y; }
+  else if (sz > 1) {
+    var c0 = wcall("canPlace", p.type, tx, ty);
+    if (c0 && !c0.ok) {
+      var alt = [[tx - sz + 1, ty - sz + 1], [tx - sz + 1, ty], [tx, ty - sz + 1]];
+      for (var ai = 0; ai < alt.length; ai++) { var ca = wcall("canPlace", p.type, alt[ai][0], alt[ai][1]); if (ca && ca.ok) { tx = alt[ai][0]; ty = alt[ai][1]; break; } }
+    }
+  }
+  var cp = wcall("canPlace", p.type, tx, ty);
   p.x = tx; p.y = ty; p.has = true;
   p.ok = cp === undefined ? true : (cp && typeof cp === "object" ? !!cp.ok : !!cp);
   p.reason = p.ok ? "" : (reasonOf(cp) || "Không đặt được ở đây");
@@ -1465,7 +1496,7 @@ function repairCost(b) {
 function sigBuilding(id) {
   return function () {
     var s = S(), b = findBuilding(id);
-    return (b ? Math.round(b.hp) + ":" + b.level : "x") + "|" + JSON.stringify(inv()) + "|" + (s ? s.coreLevel : "");
+    return (b ? b.type + ":" + Math.round(b.hp) + ":" + b.level : "x") + "|" + JSON.stringify(inv()) + "|" + (s ? s.coreLevel + ":" + (s.pendingEvo || "") : "");
   };
 }
 function findBuilding(id) { var s = S(); if (!s) return null; for (var i = 0; i < s.buildings.length; i++) if (s.buildings[i].id === id) return s.buildings[i]; return null; }
@@ -1510,6 +1541,21 @@ function openBuildingPanel(b) {
         col.appendChild(repairRow(bb));
         col.appendChild(btn("🛠 Sửa tất cả", "blue", function () { wcall("repairAll"); dirty = true; }));
       } else {
+        // bản 1.8: hóa khí cụ cổ thành khí cụ hiện đại (Tháp canh → Súng phòng không, Máy bắn đá → Giàn tên lửa)
+        var ei = LH.EVOLVE && LH.EVOLVE[bb.type] ? wcall("evolveInfo", id) : null;
+        if (ei) {
+          var box3 = el("div", "act-box evo");
+          box3.appendChild(el("div", "lbl3", "Hóa thành " + bIcon(ei.to) + " " + ei.name)); box3.appendChild(costChips(ei.cost));
+          if (!wordKnown(ei.word)) box3.appendChild(el("div", "clock", "🔒 Cần ghép: " + ei.word));
+          else if (s.coreLevel < ei.core) box3.appendChild(el("div", "clock", "🔒 Cần nâng lõi thành " + LH.CORE_LEVELS[ei.core].name));
+          if (ei.pending) box3.appendChild(el("div", "note", "⏳ Thợ đang chế nguyên liệu, đủ là khí cụ tự hóa."));
+          else {
+            var evq = !ei.can && ei.quick;
+            var eb = btn(evq ? "⚡ Hóa nhanh" : "✨ Hóa", "go", function () { var r = wcall(evq ? "quickEvolve" : "evolve", id); if (!okResult(r)) toastMsg(reasonOf(r) || "Chưa hóa được.", "bad"); dirty = true; });
+            eb.disabled = !ei.can && !evq; eb.setAttribute("data-g", "evolve:" + id); box3.appendChild(eb);
+          }
+          col.appendChild(box3);
+        }
         if (def && def.cat === "engine" && (bb.level || 1) < 3) {
           var nl = (bb.level || 1) + 1, uc = upgradeCost(bb), cap = LH.CORE_LEVELS[s.coreLevel].upgCap;
           var need = def.mech && nl === 3 ? 4 : nl, box2 = el("div", "act-box");
@@ -1631,11 +1677,11 @@ function showResult() {
 }
 function showTutorialDone(s, r) {
   openPanel("result", {
-    title: "🏰 Xây xong Lâu đài!", cls: "narrow", closable: false,
+    title: "🏰 Xây xong Lâu đài và khí cụ!", cls: "narrow", closable: false,
     onClose: function () { setPause("result", false); },
     render: function (b) {
-      b.appendChild(el("div", "tut-done", "Giỏi quá! Em đã tự xây thành từ Trại lên Đồn rồi lên Lâu đài."));
-      b.appendChild(el("div", "note", "Em đã biết: nhặt chữ ghép từ, chặt cây, đập đá, đào đất sét, làm ván, nung gạch, xây lò, nâng thành. Vào Chiến dịch để giữ thành trước quân địch nhé!"));
+      b.appendChild(el("div", "tut-done", "Giỏi quá! Em đã tự xây thành từ Trại lên Đồn rồi lên Lâu đài, có Súng phòng không và Giàn tên lửa giữ thành."));
+      b.appendChild(el("div", "note", "Em đã biết: nhặt chữ ghép từ, chặt cây, đập đá, đào đất sét, làm ván, nung gạch, xây lò, xây tháp canh và máy bắn đá, nâng thành, hóa khí cụ đời mới. Vào Chiến dịch để giữ thành trước quân địch nhé!"));
       var wl = r.wordsLearned || [];
       if (wl.length) {
         b.appendChild(el("div", "lbl2", "Từ đã tập"));
@@ -1716,7 +1762,9 @@ function handleTap(x, y) {
   }
   // bản 1.6: chạm gần đích hướng dẫn (chữ, cây… nằm sát thành) thì đi tới đích, không mở bảng thành
   var g = s.guide, gt = g && g.target;
-  if (gt && !g.core && !g.home && !g.wait && LH.dist(t.x, t.y, gt.x, gt.y) < 1.1) { rcall("follow", true); wcall("heroTap", Math.floor(gt.x), Math.floor(gt.y)); return; }
+  // bản 1.8: bước hóa khí cụ: chạm vào (hay sát) khí cụ được chỉ là mở bảng của nó
+  if (gt && g.bld && LH.dist(t.x, t.y, gt.x, gt.y) < 1.4) { var gb = findBuilding(g.bld); if (gb) { openBuildingPanel(gb); return; } }
+  if (gt && !g.core && !g.home && !g.wait && !g.bld && LH.dist(t.x, t.y, gt.x, gt.y) < 1.1) { rcall("follow", true); wcall("heroTap", Math.floor(gt.x), Math.floor(gt.y)); return; }
   var tx = Math.floor(t.x), ty = Math.floor(t.y), sn = snapTarget(t.x, t.y);
   // chạm đúng ô công trình thì mở bảng; chạm ô có chữ hay tài nguyên cạnh công trình thì đi lấy
   var b = wcall("buildingAt", tx, ty) || (sn ? null : buildingNear(t.x, t.y));
@@ -1851,6 +1899,7 @@ ui.update = function (dt) {
 ui.openWordbook = openWordbook; ui.openBuild = openBuild; ui.openCraft = openCraft; ui.openInventory = openInventory;
 ui.openPause = openPause; ui.showResult = showResult; ui.openNpc = openNpc; ui.openSpell = openSpell;
 ui.closePanel = function () { closePanel(); };
+ui.spotInfo = function () { try { return spotSpec(); } catch (e) { return null; } }; // để bot "bé ảo" chạm đúng chỗ sáng khi chơi thử
 
 // ---------- Khởi động ----------
 ui.init = function () {
@@ -1867,6 +1916,7 @@ ui.init = function () {
     LH.bus.on("toast", function (d) { if (d) ui.toast(d.text, d.kind); });
     LH.bus.on("error", function (d) { if (d && d.text) ui.toast(d.text, "bad"); });
     LH.bus.on("coreUp", function (d) { if (d) setTimeout(function () { showCoreBanner(d); }, 750); });
+    LH.bus.on("evolve", function (d) { if (d) setTimeout(function () { showEvoBanner(d); }, 250); });
     LH.bus.on("npc", function (d) { if (d && mode === "game") openNpc(d.id); });
     LH.bus.on("won", function () { if (mode === "game") { dirty = true; if (!resultShown) scheduleResult(); } });
     LH.bus.on("lost", function () { if (mode === "game") { dirty = true; if (!resultShown) scheduleResult(); } });

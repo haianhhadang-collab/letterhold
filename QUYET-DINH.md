@@ -34,6 +34,12 @@ Ghi mọi quyết định và giả định của tổng đạo diễn (Claude) 
 - D8 (27/11): Thay emoji mới (🪵 🪨 🪤 🧱 🟫 🟧 🟡) bằng emoji cũ có sẵn trên Android 8 và Windows (🌲 ⛰ ⚠ 🏛 🏺 📦 ⚗ 🔲 ☄).
 - D9 (27/11): Giọng đọc làm sẵn 56 tệp MP3 bằng giọng Microsoft Zira (SAPI) + ffmpeg; TTS của máy chỉ là dự phòng.
 - D11 (28/11): Màu mũi tên hướng dẫn là hồng tím #ff2bd6 viền trắng: bản đồ đã có xanh lá (cỏ), xanh dương (nước), xám (đá), vàng (chữ), đỏ (địch, cổng), nâu (công trình), nên hồng tím là màu duy nhất không trùng. Bảng từ vựng dùng emoji làm hình (đã có sẵn, chạy offline, không tăng cỡ APK).
+- D16 (28/11, bản 1.8):
+  - (a) Khí cụ hiện đại có được bằng cách **hóa** khí cụ cổ ngay tại chỗ, không xây mới. Lý do: bé thấy rõ tháp canh "lớn lên" thành súng phòng không, đúng ý "khí cụ nâng cấp lên đời máy hiện đại". Giữ nguyên cấp đã nâng để không phí công.
+  - (b) Súng phòng không mở bằng từ RADAR (ra-đa): một danh từ quen với trẻ, gợi đúng chức năng. Chọn RADAR thay vì từ chỉ súng.
+  - (c) Hóa khí cụ cần lõi Lâu đài, để mạch Trại → Đồn → Lâu đài vẫn là xương sống. Giá hóa dùng thép (phần tập tặng thêm 4 thép, cả thảy 6) cùng khối đá hoặc gạch bé làm được.
+  - (d) Phần tập tăng tài nguyên khởi đầu (gỗ 64, đá 130, sét 36) để 4 khí cụ thêm vào không bắt bé chặt cây quá lâu.
+  - (e) Không ghi đè bản cũ: APK đặt tên theo số bản; bản web cũ để ở /v1.7/ và lưu game bằng khóa riêng.
 - D15 (28/11, bản 1.7):
   - (a) Kích thước thành dùng số lẻ 3 → 5 → 7 để tâm thành không đổi (`base + 1.5`): mũi tên, camera, công thành vẫn nhắm đúng chỗ.
   - (b) Dành sẵn vùng 7×7 cho thành ngay từ đầu, không cho xây vào. Cách này chắc hơn việc dời hay phá công trình của bé lúc thành nở ra. Bản đồ vốn đã để đất quanh căn cứ (bán kính 6) xây được.

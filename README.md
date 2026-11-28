@@ -65,6 +65,30 @@ Chi tiết lượt chơi thử ở `CHOI-THU-2026-11-28.md`.
   - Viền kiểu nhãn dán (viền tối trong, viền đỏ ngoài), vòng đỏ nhấp nháy dưới chân.
   - Kỵ Sói Xám đổi tên thành Kỵ Sói Tím cho khớp màu.
 
+## Khí cụ bắt buộc, hóa khí cụ đời mới (bản 1.8)
+- **Khí cụ là bắt buộc trong phần Tập xây thành** (nay 25 bước, 13 từ). Sau khi lên Đồn, bé phải:
+  1. ghép TOWER rồi xây Tháp canh;
+  2. ghép CATAPULT rồi xây Máy bắn đá.
+  Sau khi lên Lâu đài, bé phải:
+  3. ghép RADAR rồi hóa Tháp canh thành **Súng phòng không**;
+  4. ghép ROCKET rồi hóa Máy bắn đá thành **Giàn tên lửa**.
+  Chỉ khi có đủ Lâu đài, Súng phòng không và Giàn tên lửa mới xong phần tập.
+- **Hóa khí cụ** (`LH.EVOLVE`): khí cụ cổ đổi hẳn thành khí cụ hiện đại ngay tại chỗ, giữ nguyên cấp.
+  - Tháp canh + từ RADAR + lõi Lâu đài → Súng phòng không. Giá: 2 thép, 3 khối đá.
+  - Máy bắn đá + từ ROCKET + lõi Lâu đài → Giàn tên lửa. Giá: 2 thép, 3 gạch.
+  - Bảng công trình có ô "Hóa thành…" với nút ✨ Hóa, hoặc ⚡ Hóa nhanh nếu thợ tự chế được phần còn thiếu.
+  - Hóa xong, giữa màn hình hiện dải chữ lớn, ví dụ "📡 SÚNG PHÒNG KHÔNG!".
+- **Khí cụ mới: Súng phòng không** (từ RADAR, ra-đa):
+  - Hai nòng chĩa lên trời, có đĩa ra-đa. Tầm 10 ô, bắn nhanh, ưu tiên lính bay, xuyên một phần giáp.
+  - Có thể xây thẳng nếu đã có TOWER và RADAR (4 thép, 4 khối đá).
+  - Ở Chiến dịch, RADAR là từ của màn 8 (cùng ROCKET, ROBOT).
+- **Bước chạm vào khí cụ:** camera đưa khí cụ ra giữa màn hình, lớp làm tối chừa đúng khí cụ; chạm vào khí cụ hay ô sát bên là mở bảng của nó.
+- **Gợi ý chỗ xây** tránh các ô nằm khuất sau thành, vì khi thành lên Lâu đài 7×7 sẽ che mất khí cụ.
+- **Sửa lỗi đặt công trình 2×2** (Lò nung, mỏ…): chạm vào bất kỳ ô nào trong ô sáng gợi ý là đặt đúng chỗ. Trước đây chạm giữa ô sáng có khi bị báo "không xây được".
+- **Phát hành không ghi đè:**
+  - APK mới tên `Letterhold-1.8.apk`; `Letterhold.apk` (bản 1.7) vẫn giữ nguyên.
+  - Bản web cũ vẫn chơi được ở `/letterhold/v1.7/`.
+
 ## Thành lớn dần, màn nâng thành hoành tráng (bản 1.7)
 - **Thành mở rộng diện tích:**
   - Lõi thành to dần theo cấp: Trại 3×3 → Đồn 5×5 → Lâu đài 7×7 (Pháo đài giữ 7×7). Tâm thành không đổi (`CORE_LEVELS[i].size`).

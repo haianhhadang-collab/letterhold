@@ -1,4 +1,4 @@
-// Bot chơi "Tập xây thành" CHỈ theo khung hướng dẫn (như một bé làm đúng từng câu), kiểm tra đi được tới Lâu đài.
+// Bot chơi "Tập xây thành" CHỈ theo khung hướng dẫn (như một bé làm đúng từng câu), kiểm tra đi được tới Lâu đài, có Súng phòng không và Giàn tên lửa (bản 1.8).
 // Chạy: node tools/test-tutorial.js [--slow 0.6] [--verbose]
 "use strict";
 global.window = global;
@@ -18,18 +18,19 @@ s.hero.speed *= slow;
 var stepAt = {}, lastStep = 0, idleT = 0, stuck = 0, t0 = Date.now();
 
 function heroIdle() { return !s.hero.path.length && !s.hero.action; }
-function placeOven() {
+function placeType(type) {
   var c = s.core;
   for (var r = 3; r <= 8; r++) for (var dy = -r; dy <= r; dy++) for (var dx = -r; dx <= r; dx++) {
     var x = Math.floor(c.x + c.size / 2) + dx, y = Math.floor(c.y + c.size / 2) + dy;
-    if (W.canPlace("oven", x, y).ok) return W.quickBuild("oven", x, y);
+    if (W.canPlace(type, x, y).ok) return W.quickBuild(type, x, y);
   }
-  return { ok: false, reason: "không có chỗ đặt lò" };
+  return { ok: false, reason: "không có chỗ đặt " + type };
 }
 function act(g) {
   if (g.button === "bWords") { var r = W.spellCommit(s.pinned); if (!r.ok) console.log("  ghép lỗi:", r.reason); return; }
   if (g.button === "bCraft") { W.craft(g.tab === "oven" ? "brick" : "plank", 1); return; }
-  if (g.button === "bBuild") { var rb = placeOven(); if (!rb.ok) console.log("  xây lò lỗi:", rb.reason); return; }
+  if (g.button === "bBuild") { var rb = placeType(g.build || "oven"); if (!rb.ok) console.log("  xây " + g.build + " lỗi:", rb.reason); return; }
+  if (g.evolve && g.bld && !g.home) { var re = W.quickEvolve(g.bld); if (!re.ok) console.log("  hóa khí cụ lỗi:", re.reason); return; }
   if (g.button === "home") { W.heroHome(); return; }
   if (!g.target) return;
   var c = s.core, onCore = Math.abs(g.target.x - (c.x + c.size / 2)) < 0.01 && Math.abs(g.target.y - (c.y + c.size / 2)) < 0.01;
@@ -55,7 +56,7 @@ while (s.t < LIMIT && s.phase !== "won") {
   actT -= STEP;
   if (g && actT <= 0) { actT = 0.5; act(g); }
 }
-var ok = s.phase === "won" && s.coreLevel >= 2;
+var ok = s.phase === "won" && s.coreLevel >= 2 && s.buildings.some(function (b) { return b.type === "flak"; }) && s.buildings.some(function (b) { return b.type === "rocket"; });
 console.log((ok ? "XONG" : "CHƯA XONG") + " · thời gian chơi " + Math.round(s.t) + "s (" + (s.t / 60).toFixed(1) + " phút) · lõi: " + LH.CORE_LEVELS[s.coreLevel].name +
   " · từ: " + Object.keys(s.done).join(" ") + " · hồ sơ ghi từ: " + Object.keys(LH.profile.words).length + " · máy chạy " + (Date.now() - t0) + "ms");
 var steps = Object.keys(stepAt).map(Number).sort(function (a, b) { return a - b; });

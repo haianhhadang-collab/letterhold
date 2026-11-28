@@ -79,7 +79,8 @@ LH.WORDS = {
   CASTLE:   { kind: "blueprint", vi: "lâu đài",     icon: "🏰", use: "Nâng thành lên Lâu đài" },
   MACHINE:  { kind: "blueprint", vi: "máy móc",     icon: "⚙", use: "Xây xưởng cơ khí" },
   CANNON:   { kind: "blueprint", vi: "đại bác",     icon: "💣", use: "Xây đại bác" },
-  ROCKET:   { kind: "blueprint", vi: "tên lửa",     icon: "🚀", use: "Xây giàn tên lửa" },
+  ROCKET:   { kind: "blueprint", vi: "tên lửa",     icon: "🚀", use: "Nâng máy bắn đá thành giàn tên lửa" },
+  RADAR:    { kind: "blueprint", vi: "ra-đa",       icon: "📡", use: "Nâng tháp canh thành súng phòng không" },
   ROBOT:    { kind: "blueprint", vi: "người máy",   icon: "🤖", use: "Xây trạm người máy" },
   LASER:    { kind: "blueprint", vi: "tia laser",   icon: "🔦", use: "Xây tháp laser" },
   FORTRESS: { kind: "blueprint", vi: "pháo đài",    icon: "🛡", use: "Nâng thành lên Pháo đài" }
@@ -155,6 +156,9 @@ LH.BUILDINGS = {
              gun: { range: 9, dmg: 65, rate: 2.5, dtype: "blast",  air: false, ground: true, splash: 2, minRange: 2 } },
   rocket:  { name: "Giàn tên lửa",  cat: "engine", word: "ROCKET",   size: 1, cost: { frame: 1, powder: 4 },            hp: 350, dp: 8,  ap: 35, era: 3, mech: true,
              gun: { range: 12, dmg: 48, rate: 2.0, dtype: "blast", air: true,  ground: true, splash: 1, preferAir: true } },
+  // bản 1.8: súng phòng không (tháp canh có ra-đa), bắn nhanh, ưu tiên lính bay
+  flak:    { name: "Súng phòng không", cat: "engine", word: "RADAR", needWords: ["TOWER"], size: 1, cost: { steel: 4, block: 4 }, hp: 320, dp: 8, ap: 32, era: 3, mech: true,
+             gun: { range: 10, dmg: 20, rate: 0.35, dtype: "pierce", air: true, ground: true, preferAir: true, armorPen: 0.3 } },
   robotbay:{ name: "Trạm người máy",cat: "engine", word: "ROBOT",    size: 1, cost: { frame: 1, fuel: 2 },              hp: 400, dp: 10, ap: 30, era: 3, mech: true,
              spawn: { unit: "robot", max: 2, respawn: 20, leash: 5 } },
   laser:   { name: "Tháp laser",    cat: "engine", word: "LASER",    size: 1, cost: { frame: 1, glass: 2, fuel: 2 },    hp: 350, dp: 8,  ap: 45, era: 3, mech: true,
@@ -163,6 +167,12 @@ LH.BUILDINGS = {
 // Nâng cấp khí cụ (bấm vào khí cụ): cấp 2 = ceil(giá × 0,8), cấp 3 = ceil(giá × 1,2) + 2 powder (nếu đã có MACHINE) hoặc + 4 block.
 // Mỗi cấp: dmg ×1,5; range +1; máu ×1,3. Điều kiện cấp: lõi.upgCap ≥ cấp (khí cụ mech cấp 3 cần upgCap 4).
 LH.UPGRADE = { costMul: [1, 0.8, 1.2], dmgMul: [1, 1.5, 2.25], rangeAdd: [0, 1, 2], hpMul: [1, 1.3, 1.69], apMul: [1, 1.5, 2.2] };
+// Hóa khí cụ (bản 1.8): khí cụ cổ đổi hẳn thành khí cụ hiện đại ngay tại chỗ, giữ nguyên cấp.
+// Cần từ của khí cụ mới (RADAR, ROCKET) và lõi từ Lâu đài trở lên (core = chỉ số CORE_LEVELS).
+LH.EVOLVE = {
+  tower:    { to: "flak",   cost: { steel: 2, block: 3 }, core: 2 },
+  catapult: { to: "rocket", cost: { steel: 2, brick: 3 }, core: 2 }
+};
 // Sửa chữa: mỗi lúc chỉ sửa 1 công trình; hồi 25% máu trong 5 giây, giá = ceil(25% giá gốc). Phá bỏ: hoàn 50%.
 LH.REPAIR = { frac: 0.25, time: 5, costFrac: 0.25 };
 
@@ -232,7 +242,7 @@ LH.LEVELS = [
     words: ["OIL", "CANNON"], bonus: [], start: { wood: 60, stone: 50, food: 12, clay: 20, iron: 12, coal: 12, sand: 6 }, buildTime: 300, threshold: 760, breakTime: 20,
     waves: [ [{ u: "tank", n: 1, g: -1 }, { u: "shield", n: 8, g: -1 }], [{ u: "slinger", n: 3, g: -1 }, { u: "ram", n: 3, g: -1 }, { u: "healer", n: 3, g: -1 }, { u: "tank", n: 1, g: -1 }], [{ u: "tank", n: 2, g: -1 }, { u: "balloon", n: 8, g: -1 }, { u: "shield", n: 6, g: -1 }], [{ u: "tank", n: 3, g: -1 }, { u: "siegetower", n: 2, g: -1 }, { u: "shield", n: 10, g: -1 }] ] },
   { id: 8, name: "Đại Lục Xanh", map: { w: 90, h: 160, shape: "rect", seed: 8808, gates: 3, mix: { grass: 26, forest: 20, hill: 12, mountain: 8, river: 6, shallow: 5, desert: 10, sea: 6, beach: 4, ash: 3 }, must: { tree: 12, rock: 12, clayp: 6, dune: 6, ironv: 6, coalv: 6, sulf: 4, oilw: 4 } },
-    words: ["ROCKET", "ROBOT"], bonus: ["FISH"], start: { wood: 80, stone: 60, food: 14, clay: 24, iron: 16, coal: 16, sand: 8, sulfur: 6 }, buildTime: 300, threshold: 950, breakTime: 20,
+    words: ["ROCKET", "ROBOT", "RADAR"], bonus: ["FISH"], start: { wood: 80, stone: 60, food: 14, clay: 24, iron: 16, coal: 16, sand: 8, sulfur: 6 }, buildTime: 300, threshold: 950, breakTime: 20,
     waves: [ [{ u: "bees", n: 2, g: -1 }, { u: "grunt", n: 10, g: -1 }], [{ u: "tank", n: 2, g: -1 }, { u: "healer", n: 3, g: -1 }, { u: "shield", n: 10, g: -1 }], [{ u: "bees", n: 4, g: -1 }, { u: "balloon", n: 6, g: -1 }], [{ u: "slinger", n: 3, g: -1 }, { u: "ram", n: 3, g: -1 }, { u: "sapper", n: 4, g: -1 }], [{ u: "tank", n: 3, g: -1 }, { u: "bees", n: 4, g: -1 }, { u: "siegetower", n: 2, g: -1 }] ] },
   { id: 9, name: "Quần Đảo Lửa", map: { w: 90, h: 160, shape: "free", seed: 9909, gates: 4, mix: { sea: 22, beach: 10, grass: 18, forest: 15, ash: 12, lava: 5, hill: 10, mountain: 6, shallow: 2 }, must: { tree: 12, rock: 12, clayp: 6, dune: 6, ironv: 6, coalv: 6, sulf: 5, oilw: 3 } },
     words: ["LASER"], bonus: [], start: { wood: 90, stone: 70, food: 14, clay: 26, iron: 18, coal: 18, sand: 10, sulfur: 8, oil: 4 }, buildTime: 300, threshold: 1150, breakTime: 20,
@@ -246,14 +256,15 @@ LH.LEVELS = [
 // mỗi 3 đợt có 90 giây dựng thành; mỗi 10 đợt có 1 boss (boss1, boss2 luân phiên).
 // ---------- Tập xây thành (phần hướng dẫn riêng, bản 1.4) ----------
 // Không có quân địch, không giới hạn giờ. Dẫn từng bước từ nhặt chữ đầu tiên tới khi lõi thành lên Lâu đài.
-// 9 từ theo đúng mạch xây: gỗ, đá → Đồn → đất sét, lửa, lò nung → gạch → tường, cổng → lâu đài.
+// 13 từ theo đúng mạch xây: gỗ, đá → Đồn → tháp canh, máy bắn đá → đất sét, lửa, lò nung → gạch → tường, cổng → lâu đài
+// → ra-đa (tháp canh hóa súng phòng không), tên lửa (máy bắn đá hóa giàn tên lửa). Bản 1.8: khí cụ là bắt buộc.
 // Tặng sẵn thép và thủy tinh (thợ rèn, thợ thổi thủy tinh trong làng gửi) để bỏ bớt 4 từ phụ (IRON, COAL, FORGE, SAND).
 // Từ học trong phần này chỉ dùng trong phần này, không ghi vào hồ sơ: vào Chiến dịch bé vẫn học lại từ đầu.
 LH.TUTORIAL = {
   id: 0, name: "Tập xây thành", tutorial: true,
   map: { w: 50, h: 50, shape: "square", seed: 7707, gates: 1, mix: { grass: 40, forest: 22, hill: 14, mountain: 5, river: 9, shallow: 6, beach: 4 }, must: { tree: 14, rock: 14, clayp: 8, berry: 3 } },
-  words: ["WOOD", "STONE", "FORT", "CLAY", "FIRE", "OVEN", "WALL", "GATE", "CASTLE"], bonus: [],
-  start: { wood: 40, stone: 100, clay: 30, glass: 2, steel: 2, food: 10 },
+  words: ["WOOD", "STONE", "FORT", "TOWER", "CATAPULT", "CLAY", "FIRE", "OVEN", "WALL", "GATE", "CASTLE", "RADAR", "ROCKET"], bonus: [],
+  start: { wood: 64, stone: 130, clay: 36, glass: 2, steel: 6, food: 10 },
   buildTime: Infinity, threshold: Infinity, breakTime: 20, waves: [],
   craftSpeed: 0.25   // Xây nhanh, Nâng nhanh chế nhanh gấp 4 (bé đỡ phải chờ)
 };

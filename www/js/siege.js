@@ -24,16 +24,16 @@
     ram: ["flame", "catapult"],
     sapper: ["moat", "guardpost"],
     slinger: ["catapult", "rocket"],
-    balloon: ["tower", "crossbow", "rocket"],
+    balloon: ["tower", "flak", "crossbow", "rocket"],
     siegetower: ["flame", "catapult"],
     healer: ["crossbow", "cannon"],
     tank: ["cannon", "laser", "catapult"],
-    bees: ["laser", "tower"],
-    airship: ["rocket", "laser"],
+    bees: ["flak", "laser", "tower"],
+    airship: ["flak", "rocket", "laser"],
     boss1: ["catapult", "crossbow", "cannon"],
     boss2: ["laser", "rocket", "cannon"]
   };
-  var SHOT_KIND = { tower: "arrow", catapult: "stone", flame: "fire", crossbow: "bolt", cannon: "cannon", rocket: "rocket", laser: "laser" };
+  var SHOT_KIND = { tower: "arrow", catapult: "stone", flame: "fire", crossbow: "bolt", cannon: "cannon", rocket: "rocket", laser: "laser", flak: "bolt" };
   var DTYPE_KIND = { pierce: "arrow", blast: "stone", fire: "fire", energy: "laser" };
   var SHOT_SPEED = { arrow: 14, bolt: 18, fire: 9, rocket: 10, laser: 60 };
 
