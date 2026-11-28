@@ -30,8 +30,10 @@ function act(g) {
   if (g.button === "bWords") { var r = W.spellCommit(s.pinned); if (!r.ok) console.log("  ghép lỗi:", r.reason); return; }
   if (g.button === "bCraft") { W.craft(g.tab === "oven" ? "brick" : "plank", 1); return; }
   if (g.button === "bBuild") { var rb = placeOven(); if (!rb.ok) console.log("  xây lò lỗi:", rb.reason); return; }
+  if (g.button === "home") { W.heroHome(); return; }
   if (!g.target) return;
   var c = s.core, onCore = Math.abs(g.target.x - (c.x + 1.5)) < 0.01 && Math.abs(g.target.y - (c.y + 1.5)) < 0.01;
+  if (onCore && g.home) { if (heroIdle()) W.heroGo(Math.floor(c.x + 1), Math.floor(c.y + 3)); return; }
   if (onCore) {
     if (/Nâng/.test(g.text) && !s.pendingCore) { var rc = W.quickCore(); if (!rc.ok) console.log("  nâng lõi lỗi:", rc.reason); }
     return;

@@ -193,6 +193,10 @@ function applyPanelGuide() {
   if (!sel) return;
   var t = panel.body.querySelector('[data-g="' + sel + '"]');
   if (t) t.classList.add("guide-pulse");
+  // bản 1.6: bấm đúng nút được dẫn trong bảng Chế, bảng thành thì bảng tự đóng, bé quay lại bản đồ xem bước tiếp
+  if (t && (k === "craft" || k === "building")) {
+    var pk = panel; t.addEventListener("click", function () { setTimeout(function () { if (panel === pk) closePanel(); }, 650); });
+  }
   if (g.ph) panel.body.insertBefore(el("div", "gstrip", "👉 " + g.ph), panel.body.firstChild);
   if (t && panel.gScroll !== sel) { panel.gScroll = sel; try { t.scrollIntoView({ block: "nearest" }); } catch (e) { } }
 }
@@ -513,9 +517,13 @@ function buildDom() {
       '<div id="placeConfirm" class="hide"></div>' +
     '</div>' +
     '<div id="modal" class="layer"></div>' +
+    // bản 1.6: lớp làm tối, chừa lỗ sáng ở đích và chỗ cần bấm
+    '<div id="spot" class="layer hide"><canvas id="spotCv"></canvas>' +
+      '<div id="spotTip"><span class="st-hand">👆</span><span class="st-t"></span></div></div>' +
     '<div id="toast"></div>' +
     '<div id="rotate"><div><div class="rot-ico">📱↻</div>Xoay ngang máy để chơi nhé!</div></div>';
   layers.menu = $("menu"); layers.hud = $("hudL"); layers.modal = $("modal"); layers.toast = $("toast");
+  spot.root = $("spot"); spot.cv = $("spotCv"); spot.tip = $("spotTip"); spot.tipT = spot.tip.querySelector(".st-t");
   var tb = $("topbar");
   hud.hpFill = tb.querySelector(".tb-hp i"); hud.hpTxt = tb.querySelector(".tb-hp b");
   hud.timer = tb.querySelector(".timer");
@@ -803,6 +811,118 @@ function updateVocab(s, wl) {
   }
   v.appendChild(list);
   setInset(v.offsetWidth + 12);
+}
+// ---------- Làm tối màn hình, chừa lỗ sáng ở đích và chỗ cần bấm (bản 1.6) ----------
+// Chỉ bật khi có hướng dẫn (Tập xây thành, màn 1) và đang ở pha xây. Lớp này không chặn chạm.
+var spot = { key: "", on: false };
+var BTN_TIP = { bWords: "Đủ chữ rồi! Bấm Sổ từ để ghép", bCraft: "Bấm Chế", bBuild: "Bấm Xây", home: "Bấm Về thành để về căn cứ", ready: "Bấm Sẵn sàng" };
+var BTN_EL = { bWords: "bWords", bCraft: "bCraft", bBuild: "bBuild", home: "homeBtn", ready: "readyBtn" };
+function spotOn(s) { return !!s && !s.guideOff && s.phase === "build" && (s.mode === "tutorial" || (s.mode === "campaign" && s.levelIndex === 0)); }
+function rOf(node, pad) {
+  if (!node) return null; var r = node.getBoundingClientRect(); if (!r.width || !r.height) return null;
+  pad = pad == null ? 6 : pad;
+  return { x: r.left - pad, y: r.top - pad, w: r.width + pad * 2, h: r.height + pad * 2, rad: Math.min(16, (r.height + pad * 2) / 2) };
+}
+function cOf(x, y, r) { return { x: x - r, y: y - r, w: r * 2, h: r * 2, rad: r }; }
+function visPt(p, m) {
+  var R = LH.render; m = m || 0;
+  return p.x > m && p.x < window.innerWidth - ((R && R.insetR) || 0) - m && p.y > ((R && R.insetT) || 0) + m && p.y < window.innerHeight - ((R && R.insetB) || 0) - m;
+}
+// ô gợi ý để đặt công trình: trong lãnh thổ, cách thành khoảng 3 ô, đang thấy trên màn hình
+function placeSuggest() {
+  var s = S(), p = placing; if (!s || !p) return null;
+  if (p.sugg) { var c0 = wcall("canPlace", p.type, p.sugg.x, p.sugg.y); if (c0 && c0.ok) return p.sugg; }
+  var c = s.core, sz = p.def ? p.def.size || 1 : 1, best = null, bd = 1e9;
+  // công trình bắn địch: gợi ý phía cổng địch; trạm chế, nhà: gợi ý phía sau thành
+  var gates = (s.map && s.map.gates) || [], guard = !!(p.def && (p.def.gun || p.def.cat === "defense"));
+  function gateD(x, y) { var m = 1e9; for (var i = 0; i < gates.length; i++) m = Math.min(m, LH.dist(x, y, gates[i].x, gates[i].y)); return gates.length ? m : 0; }
+  var g0 = gateD(c.x + 1.5, c.y + 1.5);
+  for (var dy = -7; dy <= 7; dy++) for (var dx = -7; dx <= 7; dx++) {
+    var x = c.x + 1 + dx, y = c.y + 1 + dy, cp = wcall("canPlace", p.type, x, y);
+    if (!cp || !cp.ok) continue;
+    var sc = rcall("tileToScreen", x + sz / 2, y + sz / 2); if (!sc || !visPt(sc, 60)) continue;
+    var r = Math.sqrt(dx * dx + dy * dy), gd = gateD(x + sz / 2, y + sz / 2) - g0;
+    var d = Math.abs(r - (guard ? 2.6 : 3.4)) + (guard ? 0.35 * gd : -0.12 * gd);
+    if (d < bd) { bd = d; best = { x: x, y: y }; }
+  }
+  p.sugg = best; return best;
+}
+function spotSpec() {
+  var s = S(); if (mode !== "game" || !spotOn(s)) return null;
+  var g = s.guide; if (!g) return null;
+  var i;
+  if (panel) {
+    if (panel.kind === "spell") {
+      if (!sp) return null;
+      if (sp.done) { var cb = panel.pn.querySelector(".sp-msg .btn"); return cb ? { holes: [rOf(cb)], tip: "Bấm Tiếp tục", dim: 0.55 } : null; }
+      var want = sp.word.charAt(sp.next), idx = -1;
+      for (i = 0; i < sp.letters.length; i++) if (!sp.used[i] && sp.letters[i] === want) { idx = i; break; }
+      if (idx < 0 || !sp.tiles[idx]) return null;
+      return { holes: [rOf(sp.slots.length ? sp.slots[0].parentNode : null, 4), rOf(sp.tiles[idx], 5)], tip: "Chạm chữ " + want, dim: 0.5 };
+    }
+    if (!GUIDE_PANELS[panel.kind]) return null;
+    var t = panel.body.querySelector(".guide-pulse"); if (!t) return null;
+    return { holes: [rOf(t)], tip: "Bấm " + t.textContent.replace(/\s+/g, " ").trim(), dim: 0.55 };
+  }
+  if (placing) {
+    if (!g.build || placing.type !== g.build) return null;
+    if (placing.has && placing.ok && !hud.confirm.classList.contains("hide")) return { holes: [rOf(hud.pcOk, 6)], tip: "Bấm ✓ để xây " + placing.def.name, dim: 0.5 };
+    var sg = placeSuggest(); if (!sg) return null;
+    var sz = placing.def.size || 1, sc = rcall("tileToScreen", sg.x + sz / 2, sg.y + sz / 2), zr = LH.render.cam.zoom || 1;
+    return { holes: [cOf(sc.x, sc.y, 24 + 20 * sz * zr)], tip: placing.has ? "Chỗ đó không xây được. Chạm vào ô sáng này" : "Chạm vào ô sáng để đặt " + placing.def.name, dim: 0.5 };
+  }
+  if (g.wait) return null;
+  if (g.button && BTN_EL[g.button]) {
+    var rb = rOf($(BTN_EL[g.button]), 6); if (!rb) return null;
+    return { holes: [rb], tip: BTN_TIP[g.button], dim: 0.55 };
+  }
+  if (g.target) {
+    var h = s.hero; if ((h.path && h.path.length) || h.action) return null; // đang đi, đang làm thì thôi làm tối
+    var p = rcall("tileToScreen", g.target.x, g.target.y), hp = rcall("tileToScreen", h.x, h.y), z = Math.max(0.8, LH.render.cam.zoom || 1);
+    var holes = [cOf(hp.x, hp.y - 18, 32 * z)];
+    if (visPt(p, 10)) { holes.push(cOf(p.x, p.y - (g.core || g.home ? 30 : 16), (g.core || g.home ? 62 : 42) * z)); return { holes: holes, tip: g.tip || "Chạm vào đây", dim: 0.5 }; }
+    return { holes: holes, tip: "Đi theo mũi tên hồng", dim: 0.35 };
+  }
+  return null;
+}
+function rrect(c, h) {
+  var x = h.x, y = h.y, w = h.w, hh = h.h, r = Math.max(0, Math.min(h.rad, w / 2, hh / 2));
+  c.beginPath(); c.moveTo(x + r, y); c.lineTo(x + w - r, y); c.arcTo(x + w, y, x + w, y + r, r); c.lineTo(x + w, y + hh - r); c.arcTo(x + w, y + hh, x + w - r, y + hh, r);
+  c.lineTo(x + r, y + hh); c.arcTo(x, y + hh, x, y + hh - r, r); c.lineTo(x, y + r); c.arcTo(x, y, x + r, y, r); c.closePath();
+}
+// vẽ lớp tối bằng canvas (không dùng SVG mask: WebView có lúc không vẽ lại mask)
+function drawSpot(hs, dim) {
+  var cv = spot.cv, W = window.innerWidth, H = window.innerHeight, dpr = Math.min(2, window.devicePixelRatio || 1);
+  if (cv.width !== Math.round(W * dpr) || cv.height !== Math.round(H * dpr)) { cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr); cv.style.width = W + "px"; cv.style.height = H + "px"; }
+  var c = cv.getContext("2d");
+  c.setTransform(dpr, 0, 0, dpr, 0, 0); c.clearRect(0, 0, W, H);
+  c.globalCompositeOperation = "source-over"; c.fillStyle = "rgba(12,6,24," + dim + ")"; c.fillRect(0, 0, W, H);
+  c.globalCompositeOperation = "destination-out"; c.fillStyle = "#000";
+  hs.forEach(function (h) { rrect(c, h); c.fill(); });
+  c.globalCompositeOperation = "source-over";
+  var a = 0.55 + 0.45 * Math.abs(Math.sin(Date.now() / 300));
+  c.strokeStyle = "rgba(255,213,79," + a.toFixed(2) + ")"; c.lineWidth = 4;
+  hs.forEach(function (h) { rrect(c, h); c.stroke(); });
+}
+function hideSpot() { if (spot.root && spot.on) { spot.on = false; spot.key = ""; spot.root.classList.add("hide"); } }
+function updateSpot() {
+  if (!spot.root) return;
+  var sp0 = null; try { sp0 = spotSpec(); } catch (e) { sp0 = null; }
+  var hs = sp0 ? sp0.holes.filter(Boolean) : [];
+  if (!hs.length) { hideSpot(); return; }
+  if (!spot.on) { spot.on = true; spot.root.classList.remove("hide"); }
+  drawSpot(hs, sp0.dim); // vẽ mỗi khung để vòng sáng nhấp nháy
+  var key = sp0.tip + "|" + hs.map(function (h) { return Math.round(h.x) + "," + Math.round(h.y) + "," + Math.round(h.w) + "," + Math.round(h.h); }).join(";");
+  if (key === spot.key) return;
+  spot.key = key;
+  setText(spot.tipT, sp0.tip);
+  var a = hs[hs.length - 1], W = window.innerWidth, H = window.innerHeight;
+  var tw = spot.tip.offsetWidth || 180, th = spot.tip.offsetHeight || 36;
+  var x = LH.clamp(a.x + a.w / 2 - tw / 2, 6, W - tw - 6), y = a.y + a.h + 8, up = false;
+  if (y + th > H - 4) { y = a.y - th - 8; up = true; }
+  if (y < 4) { y = 4; up = false; }
+  spot.tip.style.transform = "translate(" + Math.round(x) + "px," + Math.round(y) + "px)";
+  setText(spot.tip.firstChild, up ? "👇" : "👆");
 }
 // Phần trên (thanh chữ ghim) và dưới (khung hướng dẫn) bị che: camera và mũi tên mép tránh ra (bản 1.5)
 var insetN = 0;
@@ -1578,9 +1698,13 @@ function handleTap(x, y) {
     }
     if (best) { s.focusId = best.id; toastMsg("🎯 Tập trung bắn!", ""); emit("click"); return; }
   }
-  var b = buildingNear(t.x, t.y);
-  if (b) { openBuildingPanel(b); return; }
+  // bản 1.6: chạm gần đích hướng dẫn (chữ, cây… nằm sát thành) thì đi tới đích, không mở bảng thành
+  var g = s.guide, gt = g && g.target;
+  if (gt && !g.core && !g.home && !g.wait && LH.dist(t.x, t.y, gt.x, gt.y) < 1.1) { rcall("follow", true); wcall("heroTap", Math.floor(gt.x), Math.floor(gt.y)); return; }
   var tx = Math.floor(t.x), ty = Math.floor(t.y), sn = snapTarget(t.x, t.y);
+  // chạm đúng ô công trình thì mở bảng; chạm ô có chữ hay tài nguyên cạnh công trình thì đi lấy
+  var b = wcall("buildingAt", tx, ty) || (sn ? null : buildingNear(t.x, t.y));
+  if (b) { openBuildingPanel(b); return; }
   if (sn) { tx = sn.x; ty = sn.y; }
   rcall("follow", true);
   wcall("heroTap", tx, ty);
@@ -1698,12 +1822,13 @@ window.__pause = function () {
 
 // ---------- Cập nhật mỗi frame ----------
 ui.update = function (dt) {
-  if (!inited || mode !== "game") return;
+  if (!inited || mode !== "game") { hideSpot(); return; }
   var s = S(); if (!s) return;
   if (placing && placing.has) positionConfirm();
   fast += dt; acc += dt;
   if (fast >= 0.12) { fast = 0; drawMini(); updateRings(); if (panel) liveCraft(); }
   if (acc >= 0.25 || dirty) { acc = 0; dirty = false; updateHud(s); panelLive(); }
+  updateSpot();
 };
 ui.openWordbook = openWordbook; ui.openBuild = openBuild; ui.openCraft = openCraft; ui.openInventory = openInventory;
 ui.openPause = openPause; ui.showResult = showResult; ui.openNpc = openNpc; ui.openSpell = openSpell;

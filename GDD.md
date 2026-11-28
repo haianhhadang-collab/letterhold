@@ -260,7 +260,7 @@ Các khí cụ bắn được lính bay: Tháp canh, Nỏ lớn, Giàn tên lử
 | Lính | Giáp | Máu | Tốc độ (ô/giây) | Tấn công | Đặc tính | Khắc chế | Từ màn |
 |---|---|---|---|---|---|---|---|
 | Lính Cỏ Gai | thường | 40 | 1,0 | 5 | đông, rẻ | Tháp canh, Bẫy | 1 |
-| Kỵ Sói Xám | thường | 60 | 2,2 | 6 | chạy nhanh, lách qua khe | Bẫy, Chòi lính chặn đường | 1 |
+| Kỵ Sói Tím | thường | 60 | 2,2 | 6 | chạy nhanh, lách qua khe | Bẫy, Chòi lính chặn đường | 1 |
 | Lính Khiên Mai Rùa | khiên | 120 | 0,8 | 8 | đứng trước che cho đồng đội phía sau | Máy bắn đá, Nỏ lớn | 2 |
 | Thợ Đào Chuột Chũi | thường | 70 | 1,0 | 20 với tường | chui ngầm qua tường, trồi lên trong thành | Hào nước chặn đường đào; Chòi lính | 3 |
 | Xe Húc Thân Gỗ | gỗ | 400 | 0,6 | 40 với công trình | chỉ đánh công trình | Tháp lửa | 3 |

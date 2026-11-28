@@ -47,6 +47,24 @@ Chi tiết lượt chơi thử ở `CHOI-THU-2026-11-28.md`.
 - **Tập xây thành:** bước chặt cây, đập đá, đào sét chỉ tính lần khai thác sau khi học từ, nên bé luôn được tập đủ ba việc.
 - **Cột tài nguyên:** chạm vào ô tài nguyên thì hiện tên và số lượng (ví dụ "🔷 Thủy tinh: 2").
 
+## Làm tối màn hình, dẫn về căn cứ, quân địch mới (bản 1.6)
+- **Lớp làm tối** (Tập xây thành và màn 1, chỉ trong pha xây):
+  - Cả màn hình tối đi, chỉ chừa lỗ sáng có viền vàng nhấp nháy ở đích hoặc chỗ cần bấm, kèm một câu ngắn có tay 👆 chỉ vào.
+  - Ví dụ câu chỉ dẫn: "Đi nhặt chữ O", "Chạm vào cây để chặt gỗ", "Đủ chữ rồi! Bấm Sổ từ để ghép", "Bấm Ghép", "Chạm chữ W", "Bấm Tiếp tục", "Bấm Về thành để về căn cứ", "Bấm Xây", "Chạm vào ô sáng để đặt Lò nung", "Bấm ✓", "Chạm vào thành", "Bấm ⚡ Nâng nhanh".
+  - Lớp tối không chặn chạm. Khi nhân vật đang đi hoặc đang làm, lớp tối tự tắt.
+  - Lớp này vẽ bằng canvas (`#spotCv`) chứ không dùng SVG mask, vì mask có lúc không vẽ lại.
+- **Ghép từ được dẫn trọn:** Sổ từ → Ghép → từng chữ theo thứ tự → Tiếp tục.
+- **Xây và nâng thành:**
+  - Đứng xa căn cứ thì có bước "Trước hết về căn cứ: bấm Về thành".
+  - Khi đặt công trình, game chỉ sẵn một ô sáng. Tháp, công trình phòng thủ được gợi ý phía cổng địch; lò, xưởng được gợi ý phía sau thành.
+  - Bấm đúng nút được dẫn trong bảng Chế hay bảng thành thì bảng tự đóng.
+- **Chạm gần đích** (chữ, cây nằm sát thành) thì nhân vật đi tới đích, không mở nhầm bảng thành.
+- **Quân địch vẽ lại:**
+  - Màu rực (đỏ, cam, tím), không trùng màu cỏ, nước, chữ vàng hay mũi tên hồng.
+  - Mặt dữ: mắt đỏ, mày xếch, nhe răng.
+  - Viền kiểu nhãn dán (viền tối trong, viền đỏ ngoài), vòng đỏ nhấp nháy dưới chân.
+  - Kỵ Sói Xám đổi tên thành Kỵ Sói Tím cho khớp màu.
+
 ## Chạy thử
 - `node letterhold/serve.js` → http://localhost:5220 (hoặc chọn `letterhold` trong `.claude/launch.json`).
 - Trang thử riêng: `/dev/audio-demo.html` (nhạc, hiệu ứng), `/dev/render-preview.html` (vẽ), `/dev/ui-preview.html` (giao diện).

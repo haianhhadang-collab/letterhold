@@ -1036,13 +1036,22 @@
     for (var i = 0; i < word.length; i++) if (!info.have[i]) { need[word[i]] = 1; miss.push(word[i]); }
     var L = nearestOf(s.map.letters, function (l) { return !l.taken && need[l.ch]; });
     return { step: step, text: "Đi nhặt chữ " + miss.join(" ") + " để ghép từ " + word + " (" + info.vi + "). Đi theo mũi tên hồng, đi ngang qua chữ là nhặt được.",
-      button: null, target: L ? { x: L.x + 0.5, y: L.y + 0.5 } : null };
+      button: null, target: L ? { x: L.x + 0.5, y: L.y + 0.5 } : null, tip: L ? "Đi nhặt chữ " + L.ch : null, find: true };
   }
+  var GATHER_TIP = { wood: "Chạm vào cây để chặt gỗ", stone: "Chạm vào tảng đá", clay: "Chạm vào bãi đất sét", food: "Chạm vào bụi quả", sand: "Chạm vào đụn cát", iron: "Chạm vào mạch sắt", coal: "Chạm vào vỉa than" };
   function gatherStep(step, res, need, text) {
     var s = S(), kinds = {};
     for (var k in LH.NODE) if (LH.NODE[k].res === res) kinds[k] = 1;
     var N = nearestOf(s.map.nodes, function (n) { return n.ready && kinds[n.kind]; });
-    return { step: step, text: text + " (đang có " + (s.inv[res] || 0) + "/" + need + ")", button: null, target: N ? { x: N.x + 0.5, y: N.y + 0.5 } : null };
+    return { step: step, text: text + " (đang có " + (s.inv[res] || 0) + "/" + need + ")", button: null, target: N ? { x: N.x + 0.5, y: N.y + 0.5 } : null, tip: GATHER_TIP[res] || "Chạm vào đây", find: true };
+  }
+  // bản 1.6: trước khi xây hay nâng thành, đưa bé về căn cứ (đứng xa thì bấm Về thành)
+  function homeStep(step, why) {
+    var s = S(), c = s.core, cx = c.x + 1.5, cy = c.y + 1.5;
+    if (LH.dist(s.hero.x, s.hero.y, cx, cy) <= 6.5) return null;
+    var can = !(s.hero.homeCd > 0);
+    return { step: step, text: why + " Trước hết về căn cứ: " + (can ? "bấm Về thành (đang nháy)." : "đi theo mũi tên hồng về thành."),
+      button: can ? "home" : null, target: { x: cx, y: cy }, tip: can ? "Bấm Về thành" : "Đi về thành", home: true };
   }
   function computeGuide() {
     var s = S(), g;
@@ -1067,10 +1076,11 @@
         var lackWood = s.inv.wood + s.inv.plank * 2 < 10;
         return gatherStep(6, lackWood ? "wood" : "stone", lackWood ? 10 : 4, "Cần thêm " + (lackWood ? "gỗ" : "đá") + " để xây tháp canh thứ " + (towers + 1) + ". Chạm vào " + (lackWood ? "cây" : "tảng đá") + " có mũi tên.");
       }
+      var hs6 = homeStep(6, "Đủ nguyên liệu xây tháp canh " + (towers + 1) + "/3!"); if (hs6) return hs6;
       return { step: 6, text: "Xây tháp canh " + (towers + 1) + "/3: bấm Xây (đang nháy).", button: "bBuild", build: "tower", tab: LH.BUILDINGS.tower.cat,
         ph: "Bấm nút đang nháy ở Tháp canh, rồi chạm một ô cỏ trong vòng nét đứt quanh thành và bấm ✓.", target: { x: cx, y: cy } };
     }
-    if (pendT && s.phase === "build") return { step: 6, text: "Thợ đang làm nguyên liệu cho " + pendT + " tháp canh, chờ chút nhé! Tháp sẽ tự mọc lên.", button: null, target: { x: cx, y: cy } };
+    if (pendT && s.phase === "build") return { step: 6, text: "Thợ đang làm nguyên liệu cho " + pendT + " tháp canh, chờ chút nhé! Tháp sẽ tự mọc lên.", button: null, target: { x: cx, y: cy }, wait: true };
     if (s.phase === "build") return { step: 7, text: "Thành đã có 3 tháp canh! Bấm Sẵn sàng! (đang nháy) để gọi địch sớm và được thưởng chữ. Hoặc đi nhặt thêm chữ F E N C E để xây hàng rào.", button: "ready", target: null };
     return null;
   }
@@ -1113,17 +1123,18 @@
     var nm = info.next.name;
     if (!info.can && !info.quick) return tutGather(step, rawShort(info.next.cost), "Để nâng thành lên " + nm + " cần thêm nguyên liệu.");
     var bn = info.can ? "⬆ Nâng lõi" : "⚡ Nâng nhanh";
-    return { step: step, text: "Từ " + info.next.word + " mở bản vẽ " + nm + "! Chạm vào thành (mũi tên hồng), bấm " + bn + ".", button: null, core: true,
+    var hs = homeStep(step, "Từ " + info.next.word + " mở bản vẽ " + nm + "!"); if (hs) return hs;
+    return { step: step, text: "Từ " + info.next.word + " mở bản vẽ " + nm + "! Chạm vào thành (mũi tên hồng), bấm " + bn + ".", button: null, core: true, tip: "Chạm vào thành",
       ph: "Bấm " + bn + " (đang nháy): thợ tự làm phần còn thiếu rồi nâng thành lên " + nm + ".", target: coreTarget() };
   }
   function computeTutorial() {
     var s = S(), g, h = s.tut.h, c = s.tut.c;
     if (s.phase === "won") return null;
-    if (s.pendingCore) return { step: s.coreLevel === 0 ? 7 : 17, text: "Thợ đang làm ván, khối đá, gạch, tường… để nâng thành. Chờ một chút nhé! (Bấm Chế để xem tiến độ.)", button: null, target: coreTarget() };
+    if (s.pendingCore) return { step: s.coreLevel === 0 ? 7 : 17, text: "Thợ đang làm ván, khối đá, gạch, tường… để nâng thành. Chờ một chút nhé! (Bấm Chế để xem tiến độ.)", button: null, target: coreTarget(), wait: true };
     if ((g = wordStep(1, "WOOD"))) return g;
     if (!h.wood) return gatherStep(2, "wood", (s.inv.wood || 0) + 3, "Từ WOOD (gỗ) giúp em chặt cây. Chạm vào cái cây có mũi tên hồng, đứng chờ một chút là có gỗ");
     if (!c.plank) {
-      if (s.craft.core.length) return { step: 3, text: "Thợ đang bào ván gỗ ở thành, chờ một chút nhé!", button: null, target: coreTarget() };
+      if (s.craft.core.length) return { step: 3, text: "Thợ đang bào ván gỗ ở thành, chờ một chút nhé!", button: null, target: coreTarget(), wait: true };
       return { step: 3, text: "Gỗ làm được ván. Bấm Chế (đang nháy).", button: "bCraft", tab: "core", recipe: "plank", ph: "Bấm ×1 ở Ván (đang nháy), thợ sẽ bào ván.", target: null };
     }
     if ((g = wordStep(4, "STONE"))) return g;
@@ -1138,13 +1149,14 @@
     if ((g = wordStep(11, "OVEN"))) return g;
     if (!countType("oven")) {
       var oc = LH.BUILDINGS.oven.cost;
-      if (s.pending.length) return { step: 12, text: "Thợ đang chuẩn bị đá và gỗ để xây Lò nung, chờ chút nhé!", button: null, target: coreTarget() };
+      if (s.pending.length) return { step: 12, text: "Thợ đang chuẩn bị đá và gỗ để xây Lò nung, chờ chút nhé!", button: null, target: coreTarget(), wait: true };
       if (!hasAll(oc) && !quickPlan(oc)) return tutGather(12, rawShort(oc), "Cần thêm nguyên liệu để xây Lò nung.");
+      var hs12 = homeStep(12, "Có lửa (FIRE) và bản vẽ lò (OVEN) rồi!"); if (hs12) return hs12;
       return { step: 12, text: "Có lửa (FIRE) và bản vẽ lò (OVEN) rồi! Bấm Xây (đang nháy) để xây Lò nung.", button: "bBuild", tab: "station", build: "oven",
         ph: "Bấm nút đang nháy ở Lò nung, rồi chạm một ô cỏ trong vòng nét đứt quanh thành và bấm ✓.", target: coreTarget() };
     }
     if (!c.brick) {
-      if (s.craft.oven.length) return { step: 13, text: "Gạch đang nung trong lò, chờ một chút nhé!", button: null, target: null };
+      if (s.craft.oven.length) return { step: 13, text: "Gạch đang nung trong lò, chờ một chút nhé!", button: null, target: null, wait: true };
       var bc = LH.RECIPES.filter(function (r) { return r.id === "brick"; })[0].in;
       if (!hasAll(bc)) return tutGather(13, rawShort(bc), "Lò nung cần đất sét để làm gạch.");
       return { step: 13, text: "Lò nung biến đất sét thành gạch. Bấm Chế (đang nháy).", button: "bCraft", tab: "oven", recipe: "brick", ph: "Bấm ×1 ở Gạch (đang nháy), chờ gạch ra lò.", target: null };

@@ -178,6 +178,27 @@
     c.beginPath(); c.ellipse(x - d, y, r, r * 0.65, 0, 0, PI2); c.fill();
     c.beginPath(); c.ellipse(x + d, y, r, r * 0.65, 0, 0, PI2); c.fill();
   }
+  // bản 1.6: mặt quân địch dữ dằn (mắt đỏ, mày xếch, nhe răng) để bé nhận ra ngay đâu là địch
+  function aeyes(c, x, y, r, look) {
+    look = look || 0;
+    for (var i = -1; i <= 1; i += 2) {
+      var ex = x + i * r * 0.9;
+      ell(c, ex, y, r * 0.62, r * 0.7, "#fff6cf", "rgba(20,0,0,0.7)", 0.7);
+      c.fillStyle = "#e00000"; c.beginPath(); c.arc(ex + look * r * 0.22, y + r * 0.14, r * 0.34, 0, PI2); c.fill();
+      c.fillStyle = "#1a0000"; c.beginPath(); c.arc(ex + look * r * 0.22, y + r * 0.14, r * 0.15, 0, PI2); c.fill();
+      c.strokeStyle = "#1b0610"; c.lineWidth = Math.max(1.3, r * 0.4); c.lineCap = "round";
+      c.beginPath(); c.moveTo(ex + i * r * 0.8, y - r * 1.0); c.lineTo(ex - i * r * 0.5, y - r * 0.45); c.stroke();
+    }
+  }
+  function grr(c, x, y, w) {
+    c.beginPath(); c.moveTo(x - w * 0.75, y - w * 0.15); c.quadraticCurveTo(x, y - w * 0.6, x + w * 0.75, y - w * 0.15);
+    c.quadraticCurveTo(x, y + w * 0.3, x - w * 0.75, y - w * 0.15); c.closePath();
+    c.fillStyle = "#3a0606"; c.fill(); c.strokeStyle = "#1b0610"; c.lineWidth = 0.7; c.stroke();
+    c.fillStyle = "#ffffff";
+    c.beginPath(); c.moveTo(x - w * 0.45, y - w * 0.36); c.lineTo(x - w * 0.3, y - w * 0.08); c.lineTo(x - w * 0.15, y - w * 0.42); c.closePath(); c.fill();
+    c.beginPath(); c.moveTo(x + w * 0.15, y - w * 0.42); c.lineTo(x + w * 0.3, y - w * 0.08); c.lineTo(x + w * 0.45, y - w * 0.36); c.closePath(); c.fill();
+  }
+  function nocheek() { }
   function flag(c, x, y, ph, col, big) {
     c.strokeStyle = "#5a4632"; c.lineWidth = 1.4; c.beginPath(); c.moveTo(x, y); c.lineTo(x, y - ph); c.stroke();
     var fw = big ? 15 : 10, fh = big ? 9 : 6, ty = y - ph + 1;
@@ -677,7 +698,7 @@
   var EDRAW = {
     grunt: function (c, col) {
       for (var i = -1; i <= 1; i++) poly(c, [[i * 4 - 2.5, -15], [i * 4 + (i * 1.5), -24 - (i === 0 ? 2 : 0)], [i * 4 + 2.5, -15]], shx(col, 1.2), OUT, 0.6);
-      ball(c, 0, -9, 9, col); eyes(c, 0, -10, 3); smile(c, 0, -5, 3.2); cheeks(c, 0, -6.5, 5.5, 1.6);
+      ball(c, 0, -9, 9, col); aeyes(c, 0, -10, 3); grr(c, 0, -5, 3.2); nocheek(c, 0, -6.5, 5.5, 1.6);
       line(c, [7, -4], [11, -14], "#8a5a2e", 2.6); ell(c, 11.5, -15, 2.6, 2.6, "#a06a3a", OUT, 0.6);
     },
     wolf: function (c, col) {
@@ -688,11 +709,11 @@
       poly(c, [[8, -17], [9, -24], [12, -18]], sh(col, 0.8), OUT, 0.6); poly(c, [[13, -18], [15, -24], [16, -17]], sh(col, 0.8), OUT, 0.6);
       ball(c, 12, -13, 6.5, col); ell(c, 17, -11.5, 3.5, 2.4, shx(col, 1.35), OUT, 0.6); ell(c, 20, -12, 1.2, 1, "#222");
       ell(c, 12.5, -14.5, 1.6, 1.9, "#fff"); ell(c, 13, -14.3, 0.9, 1, "#222");
-      ball(c, -1, -23, 6, "#c98b4a"); eyes(c, 0, -24, 2.1, 1); smile(c, 0, -20.5, 2);
+      ball(c, -1, -23, 6, "#c98b4a"); aeyes(c, 0, -24, 2.1, 1); grr(c, 0, -20.5, 2);
       poly(c, [[-7, -26], [5, -28], [6, -25], [-6, -23]], "#e53935", OUT, 0.6);
     },
     shield: function (c, col) {
-      ball(c, 3, -10, 10, col); eyes(c, 4, -12, 3.1, 1); smile(c, 4, -6.5, 3); cheeks(c, 4, -8, 6, 1.6);
+      ball(c, 3, -10, 10, col); aeyes(c, 4, -12, 3.1, 1); grr(c, 4, -6.5, 3); nocheek(c, 4, -8, 6, 1.6);
       ell(c, 3, -20, 6, 2.6, "#c8b46a", OUT, 0.6);
       ell(c, -6, -9, 7.5, 9.5, "#6b8e3a", "#3e5a22", 1.2);
       c.strokeStyle = "#4e6a28"; c.lineWidth = 0.9;
@@ -707,7 +728,7 @@
       gable(c, -0.46, -0.27, 0.36, 0.27, 14, 9, "#6e4422");
       var w1 = iso(-0.25, 0.22, 4), w2 = iso(0.25, 0.22, 4);
       ell(c, w1[0], w1[1], 4.5, 5, "#4a3020", OUT); ell(c, w2[0], w2[1], 4.5, 5, "#4a3020", OUT); ell(c, w1[0], w1[1], 1.5, 1.5, "#c8a06a"); ell(c, w2[0], w2[1], 1.5, 1.5, "#c8a06a");
-      var fe = iso(0.42, 0, 10); eyes(c, fe[0] - 4, fe[1] - 6, 2.4, 1);
+      var fe = iso(0.42, 0, 10); aeyes(c, fe[0] - 4, fe[1] - 6, 2.4, 1);
     },
     sapper: function (c, col) {
       ball(c, 0, -9, 9, col);
@@ -727,7 +748,7 @@
       var pv = iso(0, 0, 25); line(c, [pv[0] + 10, pv[1] + 8], [pv[0] - 16, pv[1] - 20], shx(col, 1.2), 3.4);
       ell(c, pv[0] - 17, pv[1] - 21, 6, 3.6, "#6e4b2a", OUT); ball(c, pv[0] - 17, pv[1] - 24, 4, "#8d949c");
       ell(c, w1[0], w1[1], 4.6, 5, "#4a3020", OUT); ell(c, w2[0], w2[1], 4.6, 5, "#4a3020", OUT);
-      var fe = iso(0.38, 0, 8); eyes(c, fe[0] - 3, fe[1] - 3, 2.3, 1);
+      var fe = iso(0.38, 0, 8); aeyes(c, fe[0] - 3, fe[1] - 3, 2.3, 1);
       var p = iso(-0.3, -0.2, 12); pennant(c, p[0], p[1], 16, "#d9534f");
     },
     balloon: function (c, col) {
@@ -737,7 +758,7 @@
       ball(c, 0, -44, 15, col);
       c.save(); c.beginPath(); c.arc(0, -44, 15, 0, PI2); c.clip();
       c.fillStyle = "rgba(255,255,255,0.22)"; c.fillRect(-9, -60, 5, 32); c.fillRect(3, -60, 5, 32); c.restore();
-      eyes(c, 0, -45, 3.4); smile(c, 0, -39, 3.6); cheeks(c, 0, -40.5, 7, 2);
+      aeyes(c, 0, -45, 3.4); grr(c, 0, -39, 3.6); nocheek(c, 0, -40.5, 7, 2);
     },
     siegetower: function (c, col) {
       box(c, -0.36, -0.36, 0.36, 0.36, 4, 62, col);
@@ -746,13 +767,13 @@
       for (z = 8; z < 58; z += 6) line(c, iso(-0.15, 0.36, z), iso(0.15, 0.36, z), "#c48a52", 1.1);
       cren(c, -0.3, -0.3, 0.3, -0.3, 62, 0.05, 5, shx(col, 1.15)); cren(c, -0.3, -0.3, -0.3, 0.3, 62, 0.05, 5, shx(col, 1.15));
       cren(c, -0.3, 0.3, 0.3, 0.3, 62, 0.05, 5, shx(col, 1.15)); cren(c, 0.3, -0.3, 0.3, 0.3, 62, 0.05, 5, shx(col, 1.15));
-      var wn = iso(0.36, 0, 44); quadR(c, 0.36, -0.2, 0.2, 38, 50, "#2a1a10", OUT); eyes(c, wn[0] + 1, wn[1] - 1, 2.4, 1);
+      var wn = iso(0.36, 0, 44); quadR(c, 0.36, -0.2, 0.2, 38, 50, "#2a1a10", OUT); aeyes(c, wn[0] + 1, wn[1] - 1, 2.4, 1);
       var w1 = iso(-0.2, 0.36, 4), w2 = iso(0.36, -0.2, 4), w3 = iso(0.25, 0.36, 4);
       ell(c, w1[0], w1[1], 5, 5.5, "#4a3020", OUT); ell(c, w3[0], w3[1], 5, 5.5, "#4a3020", OUT); ell(c, w2[0], w2[1], 5, 5.5, "#3a2418", OUT);
       var f = iso(0, 0, 67); flag(c, f[0], f[1], 16, "#d9534f", true);
     },
     healer: function (c, col) {
-      ball(c, 0, -9, 9, col); eyes(c, 0, -10, 3); smile(c, 0, -5, 3); cheeks(c, 0, -6.5, 5.5, 1.6);
+      ball(c, 0, -9, 9, col); aeyes(c, 0, -10, 3); grr(c, 0, -5, 3); nocheek(c, 0, -6.5, 5.5, 1.6);
       c.save(); c.translate(1, -19); c.rotate(-0.35); ell(c, 0, 0, 10, 4, "#2e9a5a", "#1e6a3c", 0.9); line(c, [-9, 0], [9, 0], "#8fe0a8", 0.9); c.restore();
       c.fillStyle = "#ffffff"; c.fillRect(6, -9, 7, 6); c.strokeStyle = OUT; c.lineWidth = 0.7; c.strokeRect(6, -9, 7, 6);
       c.fillStyle = "#2fbf5f"; c.fillRect(8.8, -8.2, 1.4, 4.4); c.fillRect(7.3, -6.7, 4.4, 1.4);
@@ -767,7 +788,7 @@
       ball(c, iso(-0.32, -0.16, 0)[0] - 1, iso(-0.32, -0.16, 0)[1] - 39, 4, "#d3d7dc"); ball(c, iso(-0.32, -0.16, 0)[0] + 4, iso(-0.32, -0.16, 0)[1] - 45, 3, "#e8ebee");
       cyl(c, 0.05, 0, 0.22, 18, 26, shx(col, 1.2));
       var b0 = iso(0.15, 0, 22), b1 = iso(0.7, 0, 22); line(c, b0, b1, "#2c2f36", 4.5); ell(c, b1[0], b1[1], 2.2, 2.6, "#111");
-      var e = iso(0.05, 0, 22); eyes(c, e[0] + 2, e[1] - 1, 2.4, 1);
+      var e = iso(0.05, 0, 22); aeyes(c, e[0] + 2, e[1] - 1, 2.4, 1);
     },
     bees: function (c, col) {
       var bp = [[-8, -10], [7, -15], [1, -4]];
@@ -786,7 +807,7 @@
       c.beginPath(); c.ellipse(0, -35, 40, 15, 0, 0, PI2); c.fillStyle = g; c.fill(); c.strokeStyle = OUT; c.lineWidth = 1.1; c.stroke();
       c.strokeStyle = "rgba(255,255,255,0.18)"; c.lineWidth = 1;
       for (var k = -24; k <= 24; k += 12) { c.beginPath(); c.ellipse(k, -35, 3, 14, 0, 0, PI2); c.stroke(); }
-      eyes(c, 26, -37, 3.6, 1); smile(c, 27, -31, 3.4);
+      aeyes(c, 26, -37, 3.6, 1); grr(c, 27, -31, 3.4);
       line(c, [-10, -21], [-8, -14], "#333", 0.8); line(c, [10, -21], [8, -14], "#333", 0.8);
       c.fillStyle = "#7a4e2a"; c.beginPath(); c.moveTo(-13, -14); c.lineTo(13, -14); c.lineTo(10, -6); c.lineTo(-10, -6); c.closePath(); c.fill(); c.strokeStyle = OUT; c.stroke();
       c.fillStyle = "#ffe9a0"; c.fillRect(-7, -12.5, 3, 3); c.fillRect(-1.5, -12.5, 3, 3); c.fillRect(4, -12.5, 3, 3);
@@ -801,7 +822,7 @@
       c.strokeStyle = "#ffb21f"; c.lineWidth = 2; c.beginPath(); c.moveTo(-18, -12); c.lineTo(-10, -20); c.lineTo(-13, -28); c.moveTo(14, -36); c.lineTo(20, -28); c.lineTo(16, -22); c.stroke();
       c.strokeStyle = "#ffe066"; c.lineWidth = 0.9; c.stroke();
       poly(c, [[-12, -56], [-8, -66], [-4, -57]], "#6e3a20", OUT); poly(c, [[-3, -58], [1, -70], [5, -58]], "#6e3a20", OUT); poly(c, [[6, -57], [10, -66], [13, -55]], "#6e3a20", OUT);
-      eyes(c, 0, -38, 6.5); smile(c, 0, -27, 6); cheeks(c, 0, -30, 13, 3);
+      aeyes(c, 0, -38, 6.5); grr(c, 0, -27, 6); nocheek(c, 0, -30, 13, 3);
     },
     boss2: function (c, col) {
       gear(c, -32, -48, 18, 10, "#b7c0cb"); gear(c, 30, -52, 18, 10, "#b7c0cb");
@@ -812,7 +833,7 @@
       ball(c, 16, -52, 14, col);
       poly(c, [[8, -64], [6, -74], [13, -65]], "#e3b23c", OUT); poly(c, [[20, -65], [24, -75], [25, -63]], "#e3b23c", OUT);
       ell(c, 27, -48, 7, 5, shx(col, 1.3), OUT, 0.8); ell(c, 30, -49, 1, 1, "#333"); ell(c, 26, -49.5, 1, 1, "#333");
-      eyes(c, 15, -55, 4, 1); cheeks(c, 16, -50, 8, 2);
+      aeyes(c, 15, -55, 4, 1); nocheek(c, 16, -50, 8, 2);
       ball(c, 38, -58, 3, "#e9edf0"); ball(c, 42, -63, 2.2, "#f4f6f8");
     }
   };
@@ -924,9 +945,20 @@
   function spEnemy(type) {
     var s = SP.en[type]; if (s) return s;
     var def = LH.ENEMIES[type], col = def && def.color ? def.color : "#c0504d", bx = EBOX[type] || [36, 40, 34];
-    var fn = EDRAW[type] || function (c, cc) { ball(c, 0, -10, 10, cc); eyes(c, 0, -11, 3); smile(c, 0, -6, 3); };
-    s = SP.en[type] = makeSprite(bx[0], bx[1], bx[0] / 2, bx[2], function (c) { fn(c, col); });
+    var fn = EDRAW[type] || function (c, cc) { ball(c, 0, -10, 10, cc); aeyes(c, 0, -11, 3); grr(c, 0, -6, 3); };
+    var s0 = makeSprite(bx[0], bx[1], bx[0] / 2, bx[2], function (c) { fn(c, col); });
+    s = SP.en[type] = outlined(s0, "#1b0610", "#ff2a2a");
     return s;
+  }
+  // viền kiểu nhãn dán: viền tối sát hình, ngoài cùng viền đỏ, để địch nổi trên mọi nền đất (bản 1.6)
+  function outlined(s0, dark, rim) {
+    var d = tintOf(s0, dark, 1), w = tintOf(s0, rim, 1), P = 4;
+    return makeSprite(s0.w + P * 2, s0.h + P * 2, s0.ax + P, s0.ay + P, function (c) {
+      var k, a;
+      for (k = 0; k < 16; k++) { a = k / 16 * PI2; c.drawImage(w.cv, w.sx, w.sy, w.sw, w.sh, -w.ax + Math.cos(a) * 3.2, -w.ay + Math.sin(a) * 3.2, w.w, w.h); }
+      for (k = 0; k < 12; k++) { a = k / 12 * PI2; c.drawImage(d.cv, d.sx, d.sy, d.sw, d.sh, -d.ax + Math.cos(a) * 1.8, -d.ay + Math.sin(a) * 1.8, d.w, d.h); }
+      c.drawImage(s0.cv, s0.sx, s0.sy, s0.sw, s0.sh, -s0.ax, -s0.ay, s0.w, s0.h);
+    });
   }
   function spEnemyW(type) { var s = SP.enW[type]; if (!s) s = SP.enW[type] = tintOf(spEnemy(type), "#ffffff", 0.85); return s; }
   function spAlly(type) {
@@ -1765,6 +1797,10 @@
     var s, x = it.x, y = it.y;
     if (o.state === "tunnel") { s = spMisc("tunnel"); ds(s, x + Math.sin(time * 20 + o.id) * 1, y); it.top = y - 14; return; }
     s = spEnemy(o.type);
+    // vòng đỏ dưới chân: thấy ngay đâu là địch (bản 1.6)
+    var rr = (EBOX[o.type] ? EBOX[o.type][0] : 36) * 0.4, pu = 1 + 0.08 * Math.sin(time * 6 + o.id);
+    ctx.beginPath(); ctx.ellipse(x, y + 1, rr * pu, rr * 0.5 * pu, 0, 0, PI2);
+    ctx.fillStyle = "rgba(255,30,30,0.3)"; ctx.fill(); ctx.lineWidth = 2.2; ctx.strokeStyle = "rgba(255,35,35,0.95)"; ctx.stroke();
     var bob = o.fly ? -34 - Math.sin(time * 3 + o.id) * 4 : -Math.abs(Math.sin(time * 8 + o.id * 1.3)) * 2.2;
     if (o.type === "bees") bob += Math.sin(time * 17 + o.id) * 1.5;
     var flip = o._rfc < 0;

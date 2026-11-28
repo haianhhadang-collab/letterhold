@@ -187,20 +187,20 @@ LH.AIR_BONUS = { energy: 1.5 }; // laser mạnh hơn với lính bay
 // atk: sát thương mỗi đòn; rate: giây/đòn; range: tầm đánh (ô, 0.9 = cận chiến); target: "any" | "building" (chỉ đánh công trình)
 // fly: bay (chỉ khí cụ air:true bắn được; bay thẳng tới mục tiêu, bỏ qua tường)
 LH.ENEMIES = {
-  grunt:   { name: "Lính Cỏ Gai",        armor: "normal", hp: 40,  speed: 1.0, atk: 5,  rate: 1.0, range: 0.9, target: "any", color: "#6fa64a", drop: 0.25, sm: 9 },
-  wolf:    { name: "Kỵ Sói Xám",         armor: "normal", hp: 60,  speed: 2.2, atk: 6,  rate: 0.8, range: 0.9, target: "any", color: "#8c8f96", drop: 0.25, sm: 14 },
-  shield:  { name: "Lính Khiên Mai Rùa", armor: "shield", hp: 120, speed: 0.8, atk: 8,  rate: 1.2, range: 0.9, target: "any", color: "#4f8f7a", drop: 0.3, sm: 24 },
-  ram:     { name: "Xe Húc Thân Gỗ",     armor: "wood",   hp: 420, speed: 0.6, atk: 45, rate: 2.0, range: 0.9, target: "building", color: "#8a5a2e", drop: 0.5, sm: 60 },
-  sapper:  { name: "Thợ Đào Chuột Chũi", armor: "normal", hp: 70,  speed: 1.0, atk: 22, rate: 1.5, range: 0.9, target: "building", tunnel: true, color: "#7a5c48", drop: 0.3, sm: 20 },
-  slinger: { name: "Máy Ném Đá Địch",    armor: "wood",   hp: 260, speed: 0.7, atk: 30, rate: 3.0, range: 8,   target: "building", siegeRanged: true, color: "#a0763f", drop: 0.5, sm: 50 },
-  balloon: { name: "Bóng Bay Bom",       armor: "normal", hp: 90,  speed: 1.2, atk: 55, rate: 0,   range: 0.6, target: "building", fly: true, kamikaze: true, color: "#d9534f", drop: 0.3, sm: 30 },
-  siegetower:{ name: "Tháp Công Thành Di Động", armor: "wood", hp: 600, speed: 0.5, atk: 0, rate: 0, range: 0.9, target: "building", carrier: { unit: "grunt", n: 4, at: "wall" }, color: "#6e4b2a", drop: 0.6, sm: 70 },
-  healer:  { name: "Thầy Thuốc Lá Xanh", armor: "normal", hp: 80,  speed: 0.9, atk: 0,  rate: 0,   range: 0,   target: "any", heal: { amt: 10, every: 3, radius: 2.5 }, color: "#3fbf7f", drop: 0.4, sm: 30 },
-  tank:    { name: "Xe Tăng Hơi Nước",   armor: "iron",   hp: 900, speed: 0.6, atk: 25, rate: 1.5, range: 4,   target: "any", color: "#5b6470", drop: 0.6, sm: 110 },
-  bees:    { name: "Bầy Ong Máy",        armor: "normal", hp: 30,  speed: 2.0, atk: 4,  rate: 0.8, range: 0.8, target: "any", fly: true, swarm: 6, color: "#f2c230", drop: 0.1, sm: 8 },
-  airship: { name: "Phi Thuyền Mây Đen", armor: "iron",   hp: 1200,speed: 0.5, atk: 0,  rate: 0,   range: 0.9, target: "building", fly: true, carrier: { unit: "shield", n: 4, at: "inside" }, color: "#3c3f58", drop: 0.8, sm: 150 },
-  boss1:   { name: "Người Khổng Lồ Đá Nham", armor: "iron", hp: 3000, speed: 0.4, atk: 80, rate: 2.0, range: 1.2, target: "building", boss: true, summon: { unit: "grunt", n: 6, atHp: 0.5 }, color: "#b0502a", drop: 1, sm: 400 },
-  boss2:   { name: "Rồng Bánh Răng",     armor: "iron",   hp: 8000, speed: 0.6, atk: 35, rate: 1.0, range: 3,  target: "any", boss: true, fly: true, phases: [1.0, 0.66, 0.33], landAt: 0.33, breath: { len: 3, dps: 30 }, color: "#8f9aa8", drop: 1, sm: 900 }
+  grunt:   { name: "Lính Cỏ Gai",        armor: "normal", hp: 40,  speed: 1.0, atk: 5,  rate: 1.0, range: 0.9, target: "any", color: "#e53935", drop: 0.25, sm: 9 },
+  wolf:    { name: "Kỵ Sói Tím",         armor: "normal", hp: 60,  speed: 2.2, atk: 6,  rate: 0.8, range: 0.9, target: "any", color: "#7e3fd0", drop: 0.25, sm: 14 },
+  shield:  { name: "Lính Khiên Mai Rùa", armor: "shield", hp: 120, speed: 0.8, atk: 8,  rate: 1.2, range: 0.9, target: "any", color: "#ff6d00", drop: 0.3, sm: 24 },
+  ram:     { name: "Xe Húc Thân Gỗ",     armor: "wood",   hp: 420, speed: 0.6, atk: 45, rate: 2.0, range: 0.9, target: "building", color: "#b71c1c", drop: 0.5, sm: 60 },
+  sapper:  { name: "Thợ Đào Chuột Chũi", armor: "normal", hp: 70,  speed: 1.0, atk: 22, rate: 1.5, range: 0.9, target: "building", tunnel: true, color: "#ff8f00", drop: 0.3, sm: 20 },
+  slinger: { name: "Máy Ném Đá Địch",    armor: "wood",   hp: 260, speed: 0.7, atk: 30, rate: 3.0, range: 8,   target: "building", siegeRanged: true, color: "#d84315", drop: 0.5, sm: 50 },
+  balloon: { name: "Bóng Bay Bom",       armor: "normal", hp: 90,  speed: 1.2, atk: 55, rate: 0,   range: 0.6, target: "building", fly: true, kamikaze: true, color: "#ff1744", drop: 0.3, sm: 30 },
+  siegetower:{ name: "Tháp Công Thành Di Động", armor: "wood", hp: 600, speed: 0.5, atk: 0, rate: 0, range: 0.9, target: "building", carrier: { unit: "grunt", n: 4, at: "wall" }, color: "#8e1f1f", drop: 0.6, sm: 70 },
+  healer:  { name: "Thầy Thuốc Lá Xanh", armor: "normal", hp: 80,  speed: 0.9, atk: 0,  rate: 0,   range: 0,   target: "any", heal: { amt: 10, every: 3, radius: 2.5 }, color: "#ff9100", drop: 0.4, sm: 30 },
+  tank:    { name: "Xe Tăng Hơi Nước",   armor: "iron",   hp: 900, speed: 0.6, atk: 25, rate: 1.5, range: 4,   target: "any", color: "#5e1f8a", drop: 0.6, sm: 110 },
+  bees:    { name: "Bầy Ong Máy",        armor: "normal", hp: 30,  speed: 2.0, atk: 4,  rate: 0.8, range: 0.8, target: "any", fly: true, swarm: 6, color: "#ffd600", drop: 0.1, sm: 8 },
+  airship: { name: "Phi Thuyền Mây Đen", armor: "iron",   hp: 1200,speed: 0.5, atk: 0,  rate: 0,   range: 0.9, target: "building", fly: true, carrier: { unit: "shield", n: 4, at: "inside" }, color: "#4a148c", drop: 0.8, sm: 150 },
+  boss1:   { name: "Người Khổng Lồ Đá Nham", armor: "iron", hp: 3000, speed: 0.4, atk: 80, rate: 2.0, range: 1.2, target: "building", boss: true, summon: { unit: "grunt", n: 6, atHp: 0.5 }, color: "#ff3d00", drop: 1, sm: 400 },
+  boss2:   { name: "Rồng Bánh Răng",     armor: "iron",   hp: 8000, speed: 0.6, atk: 35, rate: 1.0, range: 3,  target: "any", boss: true, fly: true, phases: [1.0, 0.66, 0.33], landAt: 0.33, breath: { len: 3, dps: 30 }, color: "#6a1b9a", drop: 1, sm: 900 }
 };
 
 // ---------- Màn chơi ----------
