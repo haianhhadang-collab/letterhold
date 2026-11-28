@@ -10,13 +10,17 @@ Game 2,5D (nhìn chéo isometric) cho trẻ 7–11 tuổi học từ tiếng Anh
 - Thiết kế: `GDD.md` (v0.2). Số liệu chuẩn: `www/js/data.js`. Hợp đồng giữa các module: `CONTRACT.md`. Quyết định và giả định: `QUYET-DINH.md`.
 
 ## Hướng dẫn trong màn 1 (bản 1.1)
-Màn 1 có khung hướng dẫn 9 bước ở đáy màn: nhặt chữ W O O D → ghép ở Sổ từ → chặt cây → nhặt và ghép STONE → đập đá → nhặt và ghép TOWER → xây 3 tháp canh quanh thành → bấm Sẵn sàng → về thành, Hô xung phong và sửa thành khi công thành. Mỗi bước có mũi tên vàng chỉ chỗ cần đi (mũi tên ở mép màn khi chỗ đó ngoài màn hình) và nút cần bấm nhấp nháy; bước tự chuyển khi bé làm xong. Nút ✕ tắt hướng dẫn, bật lại trong bảng Tạm dừng. Mã: `computeGuide()` trong `www/js/world.js`, khung `#guide` trong `ui.js`, mũi tên trong `render.js`.
+Màn 1 có khung hướng dẫn 9 bước ở đáy màn: nhặt chữ W O O D → ghép ở Sổ từ → chặt cây → nhặt và ghép STONE → đập đá → nhặt và ghép TOWER → xây 3 tháp canh quanh thành → bấm Sẵn sàng → về thành, Hô xung phong và sửa thành khi công thành. Mỗi bước có mũi tên hồng tím (vòng sáng dưới chân đích, vệt chấm nối từ nhân vật tới đích, từ bản 1.3) chỉ chỗ cần đi (mũi tên ở mép màn khi chỗ đó ngoài màn hình) và nút cần bấm nhấp nháy; bước tự chuyển khi bé làm xong. Nút ✕ tắt hướng dẫn, bật lại trong bảng Tạm dừng. Mã: `computeGuide()` trong `www/js/world.js`, khung `#guide` trong `ui.js`, mũi tên trong `render.js`.
 
 ## Tạm dừng, lưu, thoát, âm thanh (bản 1.2)
 - **Tạm dừng:** nút ⏸ trên thanh trên (phím P, Esc, nút Back trên Android). Bảng Tạm dừng: Tiếp tục, 💾 Lưu game (báo giờ lưu), 🔊/🔇 Âm thanh, Chơi lại, Tùy chọn, 🚪 Lưu và thoát ra màn chính. Tạm dừng thì thế giới đứng yên và nhạc dừng.
 - **Lưu:** ngoài nút Lưu, game tự lưu khi ghép từ, hết đợt, nâng cấp, thoát ra màn chính, ẩn app. Màn chính hiện "▶ Chơi tiếp · tên màn" kèm giờ lưu.
 - **Âm thanh:** nút 🔊/🔇 trên thanh trên và ở màn chính (phím M) tắt hết nhạc, hiệu ứng, giọng đọc; nhớ qua các lần mở. Tùy chọn vẫn có thanh âm lượng nhạc, hiệu ứng và công tắc giọng đọc.
 - **Thoát game:** bản Android có nút 🚪 Thoát game ở màn chính (cầu nối `AndroidApp.exit()` trong `MainActivity`); bản web không có nút này.
+
+## Bảng từ vựng và mũi tên hồng (bản 1.3)
+- **Bảng từ vựng** nổi bên phải bản đồ (mở, thu gọn bằng thanh tiêu đề; nhớ qua các lần mở). Mỗi từ có hình, các ô chữ (ô đã có tô màu, ô còn thiếu để trống), nghĩa tiếng Việt, từ đó dùng để làm gì (trường `use` trong `LH.WORDS`), chữ ở vùng nào. Từ đủ chữ viền xanh nhấp nháy, chạm là mở trò ghép; chạm từ còn thiếu thì đọc to và ghim từ đó; từ đã học gom một dòng cuối bảng. Bảng ẩn khi báo địch tới để nhường chỗ cho bảng Tình báo.
+- **Mũi tên hướng dẫn** đổi sang hồng tím viền trắng, to hơn, có vòng sáng dưới chân đích và vệt chấm chạy từ nhân vật tới đích. Khi bảng từ vựng mở, camera đặt nhân vật giữa phần bản đồ còn thấy và mũi tên mép không nằm dưới bảng (`LH.render.insetR`).
 
 ## Chạy thử
 - `node letterhold/serve.js` → http://localhost:5220 (hoặc chọn `letterhold` trong `.claude/launch.json`).

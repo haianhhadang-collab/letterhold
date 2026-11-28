@@ -969,7 +969,7 @@
     var need = {}, miss = [];
     for (var i = 0; i < word.length; i++) if (!info.have[i]) { need[word[i]] = 1; miss.push(word[i]); }
     var L = nearestOf(s.map.letters, function (l) { return !l.taken && need[l.ch]; });
-    return { step: step, text: "Đi nhặt chữ " + miss.join(" ") + " để ghép từ " + word + " (" + info.vi + "). Đi theo mũi tên vàng, đi ngang qua chữ là nhặt được.",
+    return { step: step, text: "Đi nhặt chữ " + miss.join(" ") + " để ghép từ " + word + " (" + info.vi + "). Đi theo mũi tên hồng, đi ngang qua chữ là nhặt được.",
       button: null, target: L ? { x: L.x + 0.5, y: L.y + 0.5 } : null };
   }
   function gatherStep(step, res, need, text) {

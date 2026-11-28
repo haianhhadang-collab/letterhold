@@ -380,3 +380,35 @@ body {
 .pgrid .btn { width: 100%; margin: 0; }
 .pgrid .wide { grid-column: 1 / span 2; }
 @media (max-height: 430px) { .pgrid .btn.big { font-size: 15px; padding: 6px 8px; min-height: 40px; } .pgrid { grid-gap: 6px; } }
+
+/* Bảng từ vựng nổi bên phải bản đồ (bản 1.3) */
+#vocab {
+  position: absolute; top: 54px; right: calc(6px + env(safe-area-inset-right, 0px)); width: 196px; max-height: calc(100% - 175px);
+  display: flex; flex-direction: column; background: rgba(255, 243, 214, .95); border: 3px solid var(--wood-d); border-radius: 14px;
+  box-shadow: 0 3px 0 var(--wood-d); pointer-events: auto; overflow: hidden;
+}
+#vocab.collapsed { width: auto; }
+#vocab .vhead { display: flex; align-items: center; width: 100%; min-height: 32px; padding: 2px 8px; border: 0; background: var(--wood-d); color: #fff; font: inherit; font-size: 13px; cursor: pointer; text-align: left; }
+#vocab .vhead .vtt { font-weight: 700; white-space: nowrap; }
+#vocab .vhead .vcnt { flex: 1 1 auto; font-style: normal; font-size: 11px; opacity: .85; margin-left: 6px; white-space: nowrap; }
+#vocab .vhead .vtog { margin-left: 6px; }
+#vocab .vlist { overflow-y: auto; -webkit-overflow-scrolling: touch; padding: 3px 4px; }
+#vocab .vrow { display: flex; align-items: flex-start; padding: 3px 4px; margin: 2px 0; border-radius: 9px; border: 2px solid transparent; background: rgba(255, 255, 255, .55); cursor: pointer; }
+#vocab .vrow.pin { border-color: #ff2bd6; }
+#vocab .vrow.st-ready { border-color: var(--green, #43a047); background: #e8f8e1; animation: vocabReady 1.1s ease-in-out infinite; }
+#vocab .vrow.st-learned { opacity: .62; }
+@keyframes vocabReady { 0%, 100% { box-shadow: 0 0 0 0 rgba(67, 160, 71, .0); } 50% { box-shadow: 0 0 0 3px rgba(67, 160, 71, .45); } }
+#vocab .vico { flex: 0 0 34px; font-size: 26px; line-height: 34px; text-align: center; }
+#vocab .vmid { flex: 1 1 auto; min-width: 0; margin-left: 4px; }
+#vocab .vtl { display: flex; align-items: center; flex-wrap: wrap; }
+#vocab .vt { display: inline-block; min-width: 15px; height: 19px; line-height: 19px; margin: 0 1px 1px 0; padding: 0 2px; border-radius: 5px; font-weight: 800; font-size: 13px; text-align: center; }
+#vocab .vt.on { color: #fff; background: #8d6e63; text-shadow: 0 1px 0 rgba(0,0,0,.35); }
+#vocab .vt.off { color: #8a7a66; background: rgba(0,0,0,.08); }
+#vocab .vpin { font-size: 12px; margin-left: 2px; }
+#vocab .vl2 { font-size: 11px; line-height: 13px; color: #4a3520; }
+#vocab .vl2 b { color: #2b1a0c; }
+#vocab .vl3 { font-size: 10.5px; line-height: 13px; color: #7a5a3a; margin-top: 1px; }
+#vocab .vrow.st-ready .vl3 { color: #2e7d32; font-weight: 700; }
+#hudL.placing #vocab { display: none; }
+#vocab .vdone { font-size: 11px; color: #4a3520; padding: 3px 2px 1px; line-height: 20px; }
+#vocab .vdw { display: inline-block; margin: 1px 2px; padding: 0 5px; border: 1px solid rgba(74, 42, 16, .35); border-radius: 8px; background: rgba(255,255,255,.7); font: inherit; font-size: 11px; font-weight: 700; color: #2b1a0c; cursor: pointer; }

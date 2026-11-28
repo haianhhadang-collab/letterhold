@@ -1008,6 +1008,7 @@
     bomb: [16, 16, 8, 10, function (c) { ball(c, 0, 0, 5, "#2b2b33"); star(c, 3, -6, 2.4, "#ffcc33"); }],
     tunnel: [40, 22, 20, 14, function (c) { ell(c, 0, 0, 14, 6, "#7a5c48", OUT); ell(c, -2, -2, 9, 3, "#9a7a5e"); boulder(c, 9, 2, 2.4, "#8a6a52"); boulder(c, -10, 3, 2, "#8a6a52"); }],
     arrowGold: [44, 34, 22, 17, function (c) { poly(c, [[-15, -7], [3, -7], [3, -15], [19, 0], [3, 15], [3, 7], [-15, 7]], "#ffd21f", "#ffffff", 3); poly(c, [[-15, -7], [3, -7], [3, -15], [19, 0], [3, 15], [3, 7], [-15, 7]], null, "#7a4a00", 1.2); }],
+    arrowGuide: [62, 48, 31, 24, function (c) { var p = [[-21, -10], [4, -10], [4, -21], [27, 0], [4, 21], [4, 10], [-21, 10]]; poly(c, p, "#ff2bd6", "#ffffff", 5); poly(c, p, null, "#4a0a3e", 1.6); }],
     arrowRed: [44, 34, 22, 17, function (c) { poly(c, [[-15, -7], [3, -7], [3, -15], [19, 0], [3, 15], [3, 7], [-15, 7]], "#ff3b30", "#ffffff", 3); poly(c, [[-15, -7], [3, -7], [3, -15], [19, 0], [3, 15], [3, 7], [-15, 7]], null, "#6a0a0a", 1.2); }],
     downRed: [24, 30, 12, 28, function (c) { poly(c, [[-6, -26], [6, -26], [6, -14], [11, -14], [0, -2], [-11, -14], [-6, -14]], "#ff3b30", "#ffffff", 2.4); }]
   };
@@ -1400,6 +1401,8 @@
   }
   R.centerOn = function (x, y) { var c = R.cam; c.x = (x - y) * HW; c.y = (x + y) * HH - hAt(x, y) * HZ; clampCam(); };
   R.follow = function (on) { following = !!on; };
+  // UI che mép phải (bảng từ vựng): camera đặt anh hùng giữa phần còn thấy, mũi tên mép tránh vùng che
+  R.insetR = 0;
   R.isFollowing = function () { return following; };
   R.pan = function (dx, dy) { var c = R.cam; c.x -= dx / c.zoom; c.y -= dy / c.zoom; following = false; clampCam(); };
   R.zoomAt = function (f, sx, sy) {
@@ -1435,7 +1438,7 @@
   function updateCamera(dt, S) {
     var c = R.cam, h = S.hero;
     if (following && h && typeof h.x === "number") {
-      var tx = (h.x - h.y) * HW, ty = (h.x + h.y) * HH - hAt(h.x, h.y) * HZ, k = Math.min(1, dt * 5);
+      var tx = (h.x - h.y) * HW + (R.insetR / 2) / c.zoom, ty = (h.x + h.y) * HH - hAt(h.x, h.y) * HZ, k = Math.min(1, dt * 5);
       c.x += (tx - c.x) * k; c.y += (ty - c.y) * k;
     }
     clampCam();
@@ -1874,8 +1877,8 @@
   // Lớp màn hình: hoàng hôn, mũi tên mép, chữ bay về túi
   // ======================================================================
   function edgeArrow(sx, sy, spr, label) {
-    var cx = W / 2, cy = H / 2, dx = sx - cx, dy = sy - cy;
-    var m = 34, kx = Math.abs(dx) > 0.01 ? (W / 2 - m) / Math.abs(dx) : 1e9, ky = Math.abs(dy) > 0.01 ? (H / 2 - m) / Math.abs(dy) : 1e9;
+    var vw = W - R.insetR, cx = vw / 2, cy = H / 2, dx = sx - cx, dy = sy - cy;
+    var m = 34, kx = Math.abs(dx) > 0.01 ? (vw / 2 - m) / Math.abs(dx) : 1e9, ky = Math.abs(dy) > 0.01 ? (H / 2 - m) / Math.abs(dy) : 1e9;
     var k = Math.min(kx, ky), ax = cx + dx * k, ay = cy + dy * k, ang = Math.atan2(dy, dx);
     var pulse = 1 + 0.08 * Math.sin(time * 6);
     var cs = Math.cos(ang) * dpr * pulse, sn = Math.sin(ang) * dpr * pulse;
@@ -1907,24 +1910,52 @@
     if (arrowL && !arrowL.taken) {
       var lx = tc(arrowL.x), ly = tc(arrowL.y); toW(lx, ly);
       var sx = (_wx - c.x) * c.zoom + W / 2, sy = (_wy - 20 - c.y) * c.zoom + H / 2;
-      if (sx < 10 || sx > W - 10 || sy < 10 || sy > H - 10) edgeArrow(sx, sy, spMisc("arrowGold"), spLetter(arrowL.ch));
+      if (sx < 10 || sx > W - 10 - R.insetR || sy < 10 || sy > H - 10) edgeArrow(sx, sy, spMisc("arrowGuide"), spLetter(arrowL.ch));
     }
     // hướng dẫn màn 1: mũi tên tới đích của bước hiện tại (tổng đạo diễn thêm)
     var gt = S.guide && S.guide.target;
     if (gt) {
+      // Màu hồng tím (#ff2bd6) viền trắng: không trùng màu cỏ, nước, đá, chữ vàng, địch đỏ.
       toW(gt.x, gt.y);
-      var gx0 = (_wx - c.x) * c.zoom + W / 2, gy0 = (_wy - 26 - c.y) * c.zoom + H / 2;
-      if (gx0 < 10 || gx0 > W - 10 || gy0 < 10 || gy0 > H - 10) edgeArrow(gx0, gy0, spMisc("arrowGold"), null);
+      var gsx = (_wx - c.x) * c.zoom + W / 2, gsy = (_wy - c.y) * c.zoom + H / 2;
+      var gx0 = gsx, gy0 = (_wy - 26 - c.y) * c.zoom + H / 2, zk = Math.max(0.75, c.zoom);
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      ctx.lineCap = "round"; ctx.lineJoin = "round";
+      // vệt chấm chạy từ anh hùng tới đích
+      var hh = S.hero;
+      if (hh) {
+        toW(hh.x, hh.y);
+        var hx = (_wx - c.x) * c.zoom + W / 2, hy = (_wy - c.y) * c.zoom + H / 2, ddx = gsx - hx, ddy = gsy - hy, dd = Math.sqrt(ddx * ddx + ddy * ddy);
+        if (dd > 70) {
+          var ux = ddx / dd, uy = ddy / dd;
+          ctx.save(); ctx.setLineDash([0.1, 16]); ctx.lineDashOffset = -time * 36;
+          ctx.beginPath(); ctx.moveTo(hx + ux * 26, hy + uy * 26); ctx.lineTo(gsx - ux * 30 * zk, gsy - uy * 30 * zk);
+          ctx.lineWidth = 11; ctx.strokeStyle = "rgba(255,255,255,.95)"; ctx.stroke();
+          ctx.lineWidth = 6.5; ctx.strokeStyle = "#ff2bd6"; ctx.stroke();
+          ctx.restore();
+        }
+      }
+      if (gx0 < 10 || gx0 > W - 10 - R.insetR || gy0 < 10 || gy0 > H - 10) { setScreen(); edgeArrow(gx0, gy0, spMisc("arrowGuide"), null); }
       else {
-        var bob = Math.sin(time * 5) * 6, ty0 = gy0 - 34 * Math.max(0.7, c.zoom) + bob, up = ty0 - 16 < 60;
-        if (up) ty0 = gy0 + 46 * Math.max(0.7, c.zoom) - bob;   // đích sát thanh trên: vẽ mũi tên chỉ lên, đặt bên dưới
+        // vòng sáng nhấp nháy dưới chân đích
+        var pr = (1 + 0.14 * Math.sin(time * 6)) * 34 * zk;
+        ctx.save(); ctx.translate(gsx, gsy); ctx.scale(1, 0.5);
+        ctx.beginPath(); ctx.arc(0, 0, pr, 0, PI * 2);
+        ctx.fillStyle = "rgba(255,43,214,.22)"; ctx.fill();
+        ctx.lineWidth = 7; ctx.strokeStyle = "rgba(255,255,255,.95)"; ctx.stroke();
+        ctx.lineWidth = 4; ctx.strokeStyle = "#ff2bd6"; ctx.stroke();
+        ctx.restore();
+        // mũi tên to, nhún lên xuống
+        var bob = Math.sin(time * 5) * 7, ty0 = gy0 - 40 * zk + bob, up = ty0 - 26 < 60;
+        if (up) ty0 = gy0 + 56 * zk - bob;   // đích sát thanh trên: vẽ mũi tên chỉ lên, đặt bên dưới
         var dir = up ? -1 : 1;
-        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-        ctx.beginPath(); ctx.moveTo(gx0, ty0 + 16 * dir); ctx.lineTo(gx0 - 13, ty0); ctx.lineTo(gx0 - 5, ty0); ctx.lineTo(gx0 - 5, ty0 - 16 * dir);
-        ctx.lineTo(gx0 + 5, ty0 - 16 * dir); ctx.lineTo(gx0 + 5, ty0); ctx.lineTo(gx0 + 13, ty0); ctx.closePath();
-        ctx.fillStyle = "#ffd23f"; ctx.fill(); ctx.lineWidth = 3; ctx.strokeStyle = "#8a4b12"; ctx.stroke();
+        ctx.beginPath(); ctx.moveTo(gx0, ty0 + 24 * dir); ctx.lineTo(gx0 - 20, ty0); ctx.lineTo(gx0 - 8, ty0); ctx.lineTo(gx0 - 8, ty0 - 24 * dir);
+        ctx.lineTo(gx0 + 8, ty0 - 24 * dir); ctx.lineTo(gx0 + 8, ty0); ctx.lineTo(gx0 + 20, ty0); ctx.closePath();
+        ctx.lineWidth = 9; ctx.strokeStyle = "#ffffff"; ctx.stroke();
+        ctx.fillStyle = "#ff2bd6"; ctx.fill(); ctx.lineWidth = 2.2; ctx.strokeStyle = "#4a0a3e"; ctx.stroke();
         setScreen();
       }
+      ctx.lineCap = "butt"; ctx.lineJoin = "miter";
     }
     // mũi tên đỏ chỉ cổng địch khi công thành
     if ((S.phase === "siege" || S.phase === "warning") && Math.sin(time * 7) > -0.3) {

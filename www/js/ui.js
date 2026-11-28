@@ -468,6 +468,7 @@ function buildDom() {
       '<div id="pinned" class="hide"></div>' +
       '<div id="guide" class="hide"><b class="g-step"></b><span class="g-text"></span><button class="btn round sm g-x" title="Tắt hướng dẫn">✕</button></div>' +
       '<div id="intel" class="hide"></div>' +
+      '<div id="vocab" class="hide"></div>' +
       '<div id="bl">' +
         '<div id="miniWrap"><canvas id="mini"></canvas><button class="btn round sm" id="miniToggle">▾</button></div>' +
         '<button class="btn home" id="homeBtn"><span>🏠 Về thành</span><i class="ring"></i></button>' +
@@ -486,6 +487,7 @@ function buildDom() {
   hud.timer = tb.querySelector(".timer");
   hud.growWrap = tb.querySelector(".tb-grow"); hud.growFill = tb.querySelector(".tb-grow i"); hud.growTxt = tb.querySelector(".tb-grow b");
   hud.ready = $("readyBtn"); hud.pause = $("pauseBtn");
+  hud.vocab = $("vocab");
   hud.res = $("resBar"); hud.pinned = $("pinned"); hud.intel = $("intel"); hud.letters = $("lettersBar"); hud.actions = $("actions");
   hud.mini = $("mini"); hud.miniWrap = $("miniWrap"); hud.miniToggle = $("miniToggle"); hud.home = $("homeBtn"); hud.homeRing = hud.home.querySelector(".ring");
   hud.hint = $("placeHint"); hud.confirm = $("placeConfirm");
@@ -636,6 +638,7 @@ function updateHud(s) {
   for (var j = 0; j < wl.length; j++) if (wl[j].state === "ready") rd++;
   setShow(hud.bWords.badgeEl, rd > 0); setText(hud.bWords.badgeEl, String(rd));
   updateIntel(s);
+  updateVocab(s, wl);
   if ((ph === "won" || ph === "lost") && !resultShown && mode === "game") scheduleResult();
   hud.pause.disabled = (ph === "won" || ph === "lost");
 }
@@ -651,6 +654,77 @@ function updateRings() {
   setText(hud.home.firstChild, (h.homeCd || 0) > 0.05 ? "🏠 " + Math.ceil(h.homeCd) + "s" : "🏠 Về thành");
   ringDeg(hud.bBell.ringEl, s.bell ? (s.bell.cd || 0) / R.bellCooldown : 0);
 }
+// Bảng từ vựng nổi bên phải bản đồ (bản 1.3): hình, nghĩa, dùng để làm gì, chữ ở đâu
+function vocabTap(w) {
+  var s = S(); if (!s) return;
+  var wi = wcall("wordInfo", w); if (!wi) return;
+  say(w);
+  if (wi.state === "ready") { openSpell(w); return; }
+  if (wi.state === "missing") {
+    if (s.guide) { ui.toast(w + " = " + (wi.vi || wInfo(w).vi) + (wInfo(w).hint ? " · chữ ở " + wInfo(w).hint : ""), "info"); return; }
+    if (s.pinned !== w) wcall("pin", w);
+    var miss = 0; for (var i = 0; i < wi.have.length; i++) if (!wi.have[i]) miss++;
+    ui.toast("📌 Đã ghim " + w + ": còn thiếu " + miss + " chữ, đi tìm nhé!", "info");
+  }
+  dirty = true;
+}
+function vocabRow(w) {
+  var info = wInfo(w.word), r = el("div", "vrow st-" + w.state + (w.pinned ? " pin" : ""));
+  r.appendChild(el("div", "vico", w.icon || info.icon));
+  var mid = el("div", "vmid"), tl = el("div", "vtl");
+  for (var i = 0; i < w.word.length; i++) {
+    var h = w.have ? w.have[i] : false, t = el("span", "vt " + (h ? "on" : "off"), h ? w.word.charAt(i) : "_");
+    if (h && w.state !== "learned") t.style.background = LCOL[i % LCOL.length];
+    tl.appendChild(t);
+  }
+  if (w.pinned) tl.appendChild(el("span", "vpin", "📌"));
+  mid.appendChild(tl);
+  var l2 = el("div", "vl2"); l2.appendChild(el("b", "", w.vi || info.vi));
+  if (info.use) l2.appendChild(document.createTextNode(" · " + info.use));
+  mid.appendChild(l2);
+  var tip;
+  if (w.state === "ready") tip = "✋ Đủ chữ! Chạm để ghép";
+  else if (w.state === "learned") tip = "✓ Đã học";
+  else if (info.kind === "element" && info.hint) tip = "🔍 Chữ ở: " + info.hint;
+  else tip = "🔍 Chữ rải rác, trong rương, NPC";
+  mid.appendChild(el("div", "vl3", tip));
+  r.appendChild(mid);
+  on(r, function () { vocabTap(w.word); });
+  return r;
+}
+function updateVocab(s, wl) {
+  var v = hud.vocab, show = mode === "game" && s.phase !== "warning" && s.phase !== "won" && s.phase !== "lost" && wl.length > 0;
+  setShow(v, show);
+  if (!show) { v._sig = ""; setInset(0); return; }
+  var hide = !!P().settings.vocabHide;
+  var sig = (hide ? "H" : "S") + "|" + s.pinned, i;
+  for (i = 0; i < wl.length; i++) sig += "|" + wl[i].word + wl[i].state + (wl[i].have || []).join("");
+  if (v._sig === sig) return;
+  v._sig = sig; clear(v);
+  setCls(v, "collapsed", hide);
+  var head = el("button", "vhead");
+  head.appendChild(el("span", "vtt", "📋 Từ vựng"));
+  var nd = 0; for (i = 0; i < wl.length; i++) if (wl[i].state !== "learned") nd++;
+  head.appendChild(el("i", "vcnt", nd ? "còn " + nd + " từ" : "xong ✓"));
+  head.appendChild(el("b", "vtog", hide ? "▸" : "▾"));
+  on(head, function () { var st = P().settings; st.vocabHide = !st.vocabHide; saveProfile(); v._sig = ""; dirty = true; });
+  v.appendChild(head);
+  if (hide) { setInset(0); return; }
+  var list = el("div", "vlist");
+  // đủ chữ lên trước; từ đã học gom một dòng ở cuối cho gọn
+  var order = wl.filter(function (w) { return w.state === "ready"; }).concat(wl.filter(function (w) { return w.state === "missing"; }));
+  order.forEach(function (w) { list.appendChild(vocabRow(w)); });
+  var dn = wl.filter(function (w) { return w.state === "learned"; });
+  if (dn.length) {
+    var d = el("div", "vdone");
+    d.appendChild(el("span", "", "✓ Đã học: "));
+    dn.forEach(function (w) { var b = el("button", "vdw", (w.icon || wInfo(w.word).icon) + " " + w.word); on(b, function () { say(w.word); ui.toast(w.word + " = " + (w.vi || wInfo(w.word).vi), "info"); }); d.appendChild(b); });
+    list.appendChild(d);
+  }
+  v.appendChild(list);
+  setInset(v.offsetWidth + 12);
+}
+function setInset(px) { if (LH.render && LH.render.insetR !== px) LH.render.insetR = px; }
 // Bảng Tình báo trước công thành
 function updateIntel(s) {
   var show = s.phase === "warning";
@@ -740,7 +814,7 @@ function wordRow(w) {
   r.appendChild(el("div", "wico", info.icon || wInfo(name).icon));
   var mid = el("div", "wmid");
   mid.appendChild(letterSpans(name, info.have));
-  var meaning = el("div", "wvi", info.vi || wInfo(name).vi);
+  var meaning = el("div", "wvi", (info.vi || wInfo(name).vi) + (wInfo(name).use ? " · " + wInfo(name).use : ""));
   mid.appendChild(meaning);
   var hint = "";
   if (info.state === "missing") hint = wInfo(name).hint ? "Tìm ở: " + wInfo(name).hint : "Tìm chữ rải rác, rương, NPC, Giếng chữ";
