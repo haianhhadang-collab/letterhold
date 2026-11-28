@@ -134,6 +134,8 @@ ui.toast = function (text, kind) {
   // bỏ dòng trùng đang hiện; khi đang mở bảng chỉ giữ 1 dòng để không che bảng
   for (var i = 0; i < layers.toast.childNodes.length; i++) if (layers.toast.childNodes[i].textContent === text) return;
   var t = el("div", "toast " + (kind || ""), text);
+  // đang mở bảng: thông báo lên sát mép trên (đè tiêu đề bảng) để không che nội dung (bản 1.5)
+  setCls(layers.toast, "inpanel", !!panel);
   layers.toast.appendChild(t);
   var max = layers.modal && layers.modal.childNodes.length ? 1 : 2;
   while (layers.toast.childNodes.length > max) layers.toast.removeChild(layers.toast.firstChild);
@@ -175,6 +177,24 @@ function renderPanel() {
   panel.render(b);
   b.scrollTop = st;
   if (panel.sig) panel.sigV = panel.sig();
+  panel.gk = guidePanelKey();
+  applyPanelGuide();
+}
+// Hướng dẫn trong bảng (bản 1.5): dòng 👉 ở đầu bảng + nút cần bấm nhấp nháy
+var GUIDE_PANELS = { craft: 1, build: 1, building: 1, words: 1 };
+function guidePanelKey() { var s = S(), g = s && s.guide; return g ? g.step + "|" + g.text : ""; }
+function applyPanelGuide() {
+  var s = S(), g = s && s.guide; if (!panel || !g) return;
+  var k = panel.kind, sel = null;
+  if (k === "craft" && g.recipe) sel = "craft:" + g.recipe;
+  else if (k === "build" && g.build) sel = "build:" + g.build;
+  else if (k === "building" && g.core) sel = "core";
+  else if (k === "words" && g.word && !exMode) sel = "word:" + g.word;
+  if (!sel) return;
+  var t = panel.body.querySelector('[data-g="' + sel + '"]');
+  if (t) t.classList.add("guide-pulse");
+  if (g.ph) panel.body.insertBefore(el("div", "gstrip", "👉 " + g.ph), panel.body.firstChild);
+  if (t && panel.gScroll !== sel) { panel.gScroll = sel; try { t.scrollIntoView({ block: "nearest" }); } catch (e) { } }
 }
 function closePanel(silent) {
   if (!panel) return;
@@ -184,7 +204,8 @@ function closePanel(silent) {
 }
 function panelLive() {
   if (!panel) return;
-  if (panel.sig) { var v = panel.sig(); if (v !== panel.sigV) renderPanel(); }
+  if (panel.sig) { var v = panel.sig(); if (v !== panel.sigV) { renderPanel(); return; } }
+  if (GUIDE_PANELS[panel.kind] && panel.gk !== guidePanelKey()) { renderPanel(); return; }
   if (panel.live) panel.live();
 }
 
@@ -508,7 +529,7 @@ function buildDom() {
   on(hud.guide.querySelector(".g-x"), function () { wcall("guideOff"); dirty = true; });
   hud.resEls = {}; hud.letEls = {}; hud.readyMode = "";
 
-  on(hud.ready, function () { if (hud.readyMode === "ready") wcall("ready"); else if (hud.readyMode === "call") wcall("callWave"); dirty = true; });
+  on(hud.ready, function () { if (hud.readyMode === "ready") confirmReady(); else if (hud.readyMode === "call") wcall("callWave"); dirty = true; });
   on(hud.pause, function () { openPause(); });
   hud.snd = $("sndBtn"); hud.snd.textContent = soundIcon(); on(hud.snd, function () { toggleMute(); });
   on(hud.home, function () { wcall("heroHome"); });
@@ -601,7 +622,9 @@ function updateHud(s) {
   // nút Sẵn sàng / Gọi đợt
   var m = "", lab = "";
   if (s.mode === "tutorial") { m = ""; }
-  else if (ph === "build") { m = "ready"; var bn = Math.min(3, Math.floor((s.buildLeft || 0) / 30) * ((LH.RULES && LH.RULES.readyBonusPer30s) || 1)); lab = "Sẵn sàng!" + (bn > 0 ? " +" + bn + " chữ" : ""); }
+  // màn 1: chưa xây đủ 3 tháp theo hướng dẫn thì giấu nút Sẵn sàng, bé khỏi bấm nhầm (bản 1.5)
+  else if (ph === "build" && s.mode === "campaign" && s.levelIndex === 0 && s.guide && s.guide.step < 7) { m = ""; }
+  else if (ph === "build") { m = "ready"; var bn =Math.min(3, Math.floor((s.buildLeft || 0) / 30) * ((LH.RULES && LH.RULES.readyBonusPer30s) || 1)); lab = "Sẵn sàng!" + (bn > 0 ? " +" + bn + " chữ" : ""); }
   else if (ph === "break") { m = "call"; lab = "Gọi đợt ngay (+1 chữ)"; }
   hud.readyMode = m; setShow(hud.ready, !!m); setText(hud.ready, lab);
   setShow(hud.bBell, ph === "siege" || ph === "break");
@@ -612,6 +635,7 @@ function updateHud(s) {
     var v = iv[k] || 0, e = hud.resEls[k];
     if (!e && v > 0) {
       e = el("div", "rchip"); e.appendChild(el("span", "ci", iconOf(k))); e._n = el("span", "cn", "0"); e.appendChild(e._n); e.title = nameOf(k);
+      on(e, function () { ui.toast(iconOf(k) + " " + nameOf(k) + ": " + invN(k), "info"); }); // chạm để biết tên (bản 1.5)
       hud.resEls[k] = e; hud.res.appendChild(e);
     }
     if (e) { setShow(e, v > 0); setText(e._n, String(v)); }
@@ -654,9 +678,48 @@ function updateHud(s) {
   setShow(hud.bWords.badgeEl, rd > 0); setText(hud.bWords.badgeEl, String(rd));
   updateIntel(s);
   updateVocab(s, wl);
+  updateInsets();
   if ((ph === "won" || ph === "lost") && !resultShown && mode === "game") scheduleResult();
   hud.pause.disabled = (ph === "won" || ph === "lost");
 }
+// Hỏi lại trước khi gọi địch sớm (bản 1.5): bấm nhầm một lần là mất trọn thời gian xây
+function confirmReady() {
+  var s = S(); if (!s) return;
+  var g = s.guide;
+  if ((s.buildLeft || 0) < 60 || s.endlessBuild || (g && g.button === "ready")) { wcall("ready"); dirty = true; return; }
+  var guns = s.buildings.filter(function (b) { var d = LH.BUILDINGS[b.type]; return d && d.gun; }).length;
+  setPause("ready", true);
+  openPanel("ready", {
+    title: "⚔ Gọi quân địch tới ngay?", cls: "narrow",
+    onClose: function () { setPause("ready", false); },
+    render: function (b) {
+      b.appendChild(el("div", "tut-done", "Em còn " + LH.fmtTime(s.buildLeft) + " để xây thành."));
+      b.appendChild(el("div", "note" + (guns ? "" : " warn"), guns ? "Thành đang có " + guns + " công trình bắn địch." : "⚠ Thành chưa có tháp canh nào! Địch tới sẽ phá thành."));
+      b.appendChild(el("div", "note", "Nếu gọi bây giờ, địch tới sau 30 giây và em được thưởng vài chữ."));
+    },
+    foot: function (f) {
+      var row = el("div", "frow");
+      row.appendChild(btn("🔨 Xây tiếp", "go big", function () { closePanel(); }));
+      row.appendChild(btn("⚔ Gọi địch", "big red", function () { closePanel(); wcall("ready"); dirty = true; }));
+      f.appendChild(row);
+    }
+  });
+}
+// Ghép từ này có lấy mất chữ của từ đang ghim theo hướng dẫn không (bản 1.5)
+function stealsFrom(w) {
+  var s = S(); if (!s || !s.guide || !s.pinned || s.pinned === w) return null;
+  var pw = s.pinned, pi = wcall("wordInfo", pw); if (!pi || pi.state === "learned") return null;
+  var L = inv().letters || {}, need = {}, inW = {}, i, lost = [];
+  for (i = 0; i < pw.length; i++) need[pw[i]] = (need[pw[i]] || 0) + 1;
+  for (i = 0; i < w.length; i++) inW[w[i]] = (inW[w[i]] || 0) + 1;
+  for (var c in need) {
+    if (!inW[c]) continue;
+    var have = L[c] || 0, before = Math.min(have, need[c]), after = Math.min(Math.max(0, have - inW[c]), need[c]);
+    if (after < before) lost.push(c);
+  }
+  return lost.length ? { word: pw, letters: lost } : null;
+}
+function stealToast(st) { ui.toast("Khoan đã! Chữ " + st.letters.join(", ") + " đang để ghép " + st.word + ". Ghép " + st.word + " trước nhé!", "bad"); }
 function ringDeg(node, ratio) {
   var d = Math.round(LH.clamp(ratio, 0, 1) * 60) * 6;
   if (node._d !== d) { node._d = d; node.style.background = d > 0 ? "conic-gradient(rgba(40,24,10,.7) " + d + "deg, rgba(0,0,0,0) 0)" : "none"; }
@@ -674,7 +737,7 @@ function vocabTap(w) {
   var s = S(); if (!s) return;
   var wi = wcall("wordInfo", w); if (!wi) return;
   say(w);
-  if (wi.state === "ready") { openSpell(w); return; }
+  if (wi.state === "ready") { var st = stealsFrom(w); if (st) { stealToast(st); return; } openSpell(w); return; }
   if (wi.state === "missing") {
     if (s.guide) { ui.toast(w + " = " + (wi.vi || wInfo(w).vi) + (wInfo(w).hint ? " · chữ ở " + wInfo(w).hint : ""), "info"); return; }
     if (s.pinned !== w) wcall("pin", w);
@@ -684,7 +747,8 @@ function vocabTap(w) {
   dirty = true;
 }
 function vocabRow(w) {
-  var info = wInfo(w.word), r = el("div", "vrow st-" + w.state + (w.pinned ? " pin" : ""));
+  var info = wInfo(w.word), steal = w.state === "ready" ? stealsFrom(w.word) : null;
+  var r = el("div", "vrow st-" + (steal ? "wait" : w.state) + (w.pinned ? " pin" : ""));
   r.appendChild(el("div", "vico", w.icon || info.icon));
   var mid = el("div", "vmid"), tl = el("div", "vtl");
   for (var i = 0; i < w.word.length; i++) {
@@ -698,7 +762,8 @@ function vocabRow(w) {
   if (info.use) l2.appendChild(document.createTextNode(" · " + info.use));
   mid.appendChild(l2);
   var tip;
-  if (w.state === "ready") tip = "✋ Đủ chữ! Chạm để ghép";
+  if (steal) tip = "⏳ Để sau: ghép " + steal.word + " trước";
+  else if (w.state === "ready") tip = "✋ Đủ chữ! Chạm để ghép";
   else if (w.state === "learned") tip = "✓ Đã học";
   else if (info.kind === "element" && info.hint) tip = "🔍 Chữ ở: " + info.hint;
   else tip = "🔍 Chữ rải rác, trong rương, NPC";
@@ -712,7 +777,7 @@ function updateVocab(s, wl) {
   setShow(v, show);
   if (!show) { v._sig = ""; setInset(0); return; }
   var hide = !!P().settings.vocabHide;
-  var sig = (hide ? "H" : "S") + "|" + s.pinned, i;
+  var sig = (hide ? "H" : "S") + "|" + s.pinned + (s.guide ? JSON.stringify(s.inv.letters) : ""), i;
   for (i = 0; i < wl.length; i++) sig += "|" + wl[i].word + wl[i].state + (wl[i].have || []).join("");
   if (v._sig === sig) return;
   v._sig = sig; clear(v);
@@ -727,7 +792,7 @@ function updateVocab(s, wl) {
   if (hide) { setInset(0); return; }
   var list = el("div", "vlist");
   // đủ chữ lên trước; từ đã học gom một dòng ở cuối cho gọn
-  var order = wl.filter(function (w) { return w.state === "ready"; }).concat(wl.filter(function (w) { return w.state === "missing"; }));
+  var order = wl.filter(function (w) { return w.state === "ready" && !stealsFrom(w.word); }).concat(wl.filter(function (w) { return w.state === "ready" && stealsFrom(w.word); })).concat(wl.filter(function (w) { return w.state === "missing"; }));
   order.forEach(function (w) { list.appendChild(vocabRow(w)); });
   var dn = wl.filter(function (w) { return w.state === "learned"; });
   if (dn.length) {
@@ -738,6 +803,19 @@ function updateVocab(s, wl) {
   }
   v.appendChild(list);
   setInset(v.offsetWidth + 12);
+}
+// Phần trên (thanh chữ ghim) và dưới (khung hướng dẫn) bị che: camera và mũi tên mép tránh ra (bản 1.5)
+var insetN = 0;
+function updateInsets() {
+  var R = LH.render; if (!R) return;
+  if ((insetN = (insetN + 1) % 8) !== 1) return;
+  var H = window.innerHeight, t = 0, b = 0;
+  if (mode === "game" && !layers.hud.classList.contains("placing")) {
+    if (!hud.guide.classList.contains("hide")) { var r = hud.guide.getBoundingClientRect(); if (r.height) b = Math.max(0, Math.round(H - r.top + 4)); }
+    if (!hud.pinned.classList.contains("hide")) { var r2 = hud.pinned.getBoundingClientRect(); if (r2.height) t = Math.round(r2.bottom + 4); }
+    else t = 50;
+  }
+  R.insetT = t; R.insetB = b;
 }
 function setInset(px) { if (LH.render && LH.render.insetR !== px) LH.render.insetR = px; }
 // Bảng Tình báo trước công thành
@@ -833,7 +911,7 @@ function wordRow(w) {
   mid.appendChild(meaning);
   var hint = "";
   if (info.state === "missing") hint = wInfo(name).hint ? "Tìm ở: " + wInfo(name).hint : "Tìm chữ rải rác, rương, NPC, Giếng chữ";
-  else if (info.state === "ready") hint = "Đủ chữ rồi! Bấm Ghép.";
+  else if (info.state === "ready") hint = stealsFrom(name) ? "Để sau: ghép " + S().pinned + " trước kẻo hết chữ." : "Đủ chữ rồi! Bấm Ghép.";
   else hint = "Đã học ✓";
   mid.appendChild(el("div", "whint", hint));
   r.appendChild(mid);
@@ -841,7 +919,11 @@ function wordRow(w) {
   var s = S();
   var pb = btn("📌", "round sm" + (s && s.pinned === name ? " sel" : ""), function () { wcall("pin", name); dirty = true; renderPanel(); });
   pb.title = "Ghim từ này"; side.appendChild(pb);
-  if (info.state === "ready") side.appendChild(btn("Ghép", "go", function () { openSpell(name); }));
+  if (info.state === "ready") {
+    var st0 = stealsFrom(name);
+    var gb = btn(st0 ? "Để sau" : "Ghép", st0 ? "" : "go", function () { var st = stealsFrom(name); if (st) { stealToast(st); return; } openSpell(name); });
+    gb.setAttribute("data-g", "word:" + name); side.appendChild(gb);
+  }
   else if (info.state === "learned") side.appendChild(btn("🔊", "round sm", function () { say(name); }));
   r.appendChild(side);
   return r;
@@ -941,7 +1023,9 @@ function renderSpell(b) {
   if (sp.done) spellDoneUi();
 }
 function spellTap(idx, tile) {
-  if (!sp || sp.done || sp.busy || sp.used[idx]) return;
+  if (!sp || sp.done || sp.used[idx]) return;
+  // chữ đang bay mà bé chạm tiếp: giữ lại lần chạm, bay xong làm luôn (bản 1.5)
+  if (sp.busy) { if (!sp.queue) sp.queue = []; if (sp.queue.length < 6) sp.queue.push({ idx: idx, tile: tile }); return; }
   var ch = sp.letters[idx], want = sp.word.charAt(sp.next);
   if (ch !== want) {
     sp.wrong++; emit("error", null); emit("spellWrong", { word: sp.word });
@@ -956,7 +1040,8 @@ function spellTap(idx, tile) {
     if (sp !== cur) return;
     slot.textContent = ch; slot.classList.add("full", "bump"); cur.next = n + 1; cur.busy = false;
     acall("sfx", "pickup");
-    if (cur.next >= cur.word.length) spellFinish();
+    if (cur.next >= cur.word.length) { cur.queue = []; spellFinish(); return; }
+    if (cur.queue && cur.queue.length) { var q = cur.queue.shift(); spellTap(q.idx, q.tile); }
   });
   tile.classList.add("gone");
 }
@@ -1048,7 +1133,9 @@ function renderBuild(body) {
       var b1 = btn("Xây", "go", function () { startPlacing(e.type, false); });
       b1.disabled = !(e.can && !sh);
       side.appendChild(b1);
-      if (sh && (e.quick !== undefined ? e.quick : canQuick(d.cost))) side.appendChild(btn("⚡ Xây nhanh", "blue", function () { startPlacing(e.type, true); }));
+      var qk = sh && (e.quick !== undefined ? e.quick : canQuick(d.cost));
+      if (qk) { var b2 = btn("⚡ Xây nhanh", "blue", function () { startPlacing(e.type, true); }); b2.setAttribute("data-g", "build:" + e.type); side.appendChild(b2); }
+      else b1.setAttribute("data-g", "build:" + e.type);
     } else {
       var w0 = d.word;
       side.appendChild(btn("Tìm chữ", "", function () { if (w0) wcall("pin", w0); openWordbook(); }));
@@ -1064,13 +1151,18 @@ function startPlacing(type, quick) {
   var d = LH.BUILDINGS[type];
   placing = { type: type, def: d, quick: !!quick, x: 0, y: 0, ok: false, has: false, reason: "" };
   hud.hint.classList.remove("hide"); layers.hud.classList.add("placing");
+  // bản 1.5: đưa màn hình về thành và vẽ sẵn vòng lãnh thổ, bé đang ở xa cũng biết chạm vào đâu
+  var s = S();
+  if (s && s.core) { rcall("follow", false); rcall("centerOn", s.core.x + 1.5, s.core.y + 1.5); }
+  if (LH.render) LH.render.placeZone = true;
   clear(hud.hint);
-  hud.hint.appendChild(el("span", "", bIcon(type) + " " + d.name + (quick ? " (xây nhanh)" : "") + " – chạm ô để đặt"));
+  hud.hint.appendChild(el("span", "", bIcon(type) + " " + d.name + (quick ? " (xây nhanh)" : "") + ": chạm ô cỏ trong vòng nét đứt"));
   hud.hint.appendChild(btn("✕ Hủy", "red sm", function () { stopPlacing(); }));
 }
 function stopPlacing() {
+  var was = !!placing;
   placing = null;
-  if (LH.render) LH.render.ghost = null;
+  if (LH.render) { LH.render.ghost = null; LH.render.placeZone = false; if (was) LH.render.follow(true); }
   if (hud.hint) hud.hint.classList.add("hide");
   if (layers.hud) layers.hud.classList.remove("placing");
   if (hud.confirm) hud.confirm.classList.add("hide");
@@ -1157,30 +1249,37 @@ function renderCraft(body) {
     var side = el("div", "cside");
     var qLen = (S() && S().craft && S().craft[craftTab] || []).length, qMax = LH.CRAFT_QUEUE_MAX || 5;
     [1, 5].forEach(function (n) {
-      var b = btn("×" + n, "go sm", function () { wcall("craft", r.id, n); dirty = true; });
-      b.disabled = !(built && e.can && !miss.length) || qLen >= qMax; side.appendChild(b);
+      var b = btn("×" + n, "go sm", function () {
+        var res = wcall("craft", r.id, n); dirty = true;
+        if (res && res.ok) toastMsg("🔨 Thợ bắt đầu làm " + (res.n || n) + " " + out.name + ". Xem tiến độ ở đầu bảng.", "good");
+      });
+      b.disabled = !(built && e.can && !miss.length) || qLen >= qMax;
+      if (n === 1) b.setAttribute("data-g", "craft:" + r.id);
+      side.appendChild(b);
     });
     card.appendChild(side); grid.appendChild(card);
   });
-  body.appendChild(grid);
-  // hàng chờ
+  // hàng chờ: đặt ở đầu bảng để bé thấy ngay thợ đã nhận việc (bản 1.5)
   var q = (S() && S().craft && S().craft[craftTab]) || [];
   panel.bars = [];
   if (q.length) {
-    body.appendChild(el("div", "lbl2", "Đang chế (" + q.length + "/" + (LH.CRAFT_QUEUE_MAX || 5) + ")"));
+    var qb = el("div", "qbox");
+    qb.appendChild(el("div", "lbl2", "⏳ Thợ đang làm (" + q.length + "/" + (LH.CRAFT_QUEUE_MAX || 5) + ")"));
     q.forEach(function (it, i) {
       var r = recObj(it.recipe) || {}, o = LH.MAT[r.out] || { name: r.out, icon: "❔" };
       var row = el("div", "qrow"); row.appendChild(el("span", "ci big", o.icon)); row.appendChild(el("span", "qn", o.name));
       var pr = el("div", "prog"), fill = el("i"); pr.appendChild(fill); row.appendChild(pr);
-      panel.bars.push({ el: fill, i: i, r: r }); body.appendChild(row);
+      panel.bars.push({ el: fill, i: i, r: r, t: it.total }); qb.appendChild(row);
     });
+    body.appendChild(qb);
   }
+  body.appendChild(grid);
   liveCraft();
 }
 function liveCraft() {
   if (!panel || !panel.bars) return;
   var q = (S() && S().craft && S().craft[craftTab]) || [];
-  panel.bars.forEach(function (b) { var it = q[b.i]; if (it) setW(b.el, 100 * (1 - it.left / (b.r.time || 3))); });
+  panel.bars.forEach(function (b) { var it = q[b.i]; if (it) setW(b.el, 100 * (1 - it.left / (it.total || b.r.time || 3))); });
 }
 
 // ---------- Kho ----------
@@ -1263,10 +1362,11 @@ function openBuildingPanel(b) {
           var ci = wcall("coreInfo") || {};
           if (s.pendingCore) box.appendChild(el("div", "note", "⏳ Thợ đang chế nguyên liệu, đủ là thành tự nâng."));
           else if (!miss && shortOf(nx.cost) && ci.quick) {
-            box.appendChild(btn("⚡ Nâng nhanh", "go", function () { var r = wcall("quickCore"); if (!okResult(r)) toastMsg(reasonOf(r) || "Chưa nâng được.", "bad"); dirty = true; }));
+            var qb = btn("⚡ Nâng nhanh", "go", function () { var r = wcall("quickCore"); if (!okResult(r)) toastMsg(reasonOf(r) || "Chưa nâng được.", "bad"); dirty = true; });
+            qb.setAttribute("data-g", "core"); box.appendChild(qb);
           } else {
             var ub = btn("⬆ Nâng lõi", "go", function () { var r = wcall("upgradeCore"); if (!okResult(r)) toastMsg(reasonOf(r) || "Chưa nâng được.", "bad"); dirty = true; });
-            ub.disabled = !!(miss || shortOf(nx.cost));
+            ub.disabled = !!(miss || shortOf(nx.cost)); ub.setAttribute("data-g", "core");
             box.appendChild(ub);
           }
           col.appendChild(box);
@@ -1420,6 +1520,8 @@ function showTutorialDone(s, r) {
   acall("music", "win");
 }
 function loseHint(s) {
+  var re = s.readyEarly;
+  if (re && re.left >= 90 && s.wave <= 1) return "Gợi ý: em đã bấm Sẵn sàng khi còn " + LH.fmtTime(re.left) + " để xây" + (re.towers ? "" : " mà thành chưa có tháp canh") + ". Lần sau hãy xây tháp canh quanh thành rồi mới gọi địch nhé!";
   var um = unlockMap(), intel = scall("intel", s.wave) || [];
   for (var i = 0; i < intel.length; i++) {
     var it = intel[i];

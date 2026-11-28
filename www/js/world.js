@@ -395,7 +395,7 @@
   var lastReady = 0;
   function checkReadyWords() {
     var n = W.readyCount();
-    if (n > lastReady) toast("Có từ ghép được rồi! Mở Sổ từ nhé", "good");
+    if (n > lastReady) toast("Có từ ghép được rồi! Chạm vào từ đó ở bảng Từ vựng", "good");
     lastReady = n;
   }
 
@@ -530,9 +530,13 @@
       var t = m.terrain[ty * m.w + tx];
       if (!LH.TERRAIN_INFO[t].build) return { ok: false, reason: "Không xây được trên " + (LH.TERRAIN_INFO[t].name || "chỗ này") };
       if (s.occ[ty * m.w + tx] >= 0) return { ok: false, reason: "Đã có công trình" };
+      for (var pi = 0; pi < s.pending.length; pi++) {
+        var pp = s.pending[pi], ps = LH.BUILDINGS[pp.type].size;
+        if (tx >= pp.x && tx < pp.x + ps && ty >= pp.y && ty < pp.y + ps) return { ok: false, reason: "Thợ đang chuẩn bị xây ở đây" };
+      }
       if (m.nodeAt[ty * m.w + tx] >= 0) return { ok: false, reason: "Vướng tài nguyên" };
       for (var g = 0; g < m.gates.length; g++) if (LH.dist(tx, ty, m.gates[g].x, m.gates[g].y) < R.noBuildNearGate) return { ok: false, reason: "Quá gần cổng địch" };
-      if (LH.dist(tx + 0.5, ty + 0.5, cx, cy) > cl.territory + 0.5) return { ok: false, reason: "Ngoài lãnh thổ (nâng lõi để mở rộng)" };
+      if (LH.dist(tx + 0.5, ty + 0.5, cx, cy) > cl.territory + 0.5) return { ok: false, reason: "Xa thành quá! Chọn ô trong vòng nét đứt" };
       for (var li = 0; li < m.letters.length; li++) { var l = m.letters[li]; if (!l.taken && l.x === tx && l.y === ty) return { ok: false, reason: "Có chữ ở đây, nhặt trước đã" }; }
     }
     if (def.prod) {
@@ -560,8 +564,22 @@
   };
 
   // Xây nhanh: tính chuỗi chế còn thiếu (đệ quy) từ tài nguyên thô hiện có
-  function quickPlan(cost) {
+  // kho trừ phần đã giữ cho công trình đang chờ thợ (bản 1.5: Xây nhanh 2 lần liền không còn giành nguyên liệu của nhau)
+  function reservedInv(except) {
     var s = S(), inv = {}, k; for (k in s.inv) if (k !== "letters") inv[k] = s.inv[k];
+    s.pending.forEach(function (p) {
+      if (p === except) return;
+      var c = LH.BUILDINGS[p.type].cost; for (var m in c) inv[m] = Math.max(0, (inv[m] || 0) - c[m]);
+    });
+    return inv;
+  }
+  function hasAllIn(inv, cost) { for (var k in cost) if ((inv[k] || 0) < cost[k]) return false; return true; }
+  function queuePlan(plan) {
+    var s = S();
+    plan.forEach(function (r) { pay(r.in); s.craft[r.station].push({ recipe: r.id, left: r.time * qk(), total: r.time * qk(), forPending: true }); });
+  }
+  function quickPlan(cost, except) {
+    var s = S(), inv = reservedInv(except), k;
     var crafts = [];
     function need(mat, n, depth) {
       if (depth > 6) return false;
@@ -582,19 +600,29 @@
     var s = S(), def = LH.BUILDINGS[type];
     if (!typeUnlocked(type)) return err("Chưa có bản vẽ");
     var c = W.canPlace(type, x, y); if (!c.ok) return err(c.reason);
-    if (hasAll(def.cost)) return W.place(type, x, y);
+    if (hasAllIn(reservedInv(), def.cost)) return W.place(type, x, y);
     var plan = quickPlan(def.cost); if (!plan) return err("Thiếu tài nguyên thô");
     // trả tài nguyên đầu vào ngay, xếp hàng chế (bỏ qua giới hạn hàng chờ)
-    plan.forEach(function (r) { pay(r.in); s.craft[r.station].push({ recipe: r.id, left: r.time * qk(), total: r.time * qk(), forPending: true }); });
+    queuePlan(plan);
     s.pending.push({ type: type, x: Math.floor(x), y: Math.floor(y) });
     toast("Đang chế nguyên liệu cho " + def.name + "…", "info");
     return { ok: true, pending: true };
   };
   function updatePending() {
-    var s = S();
-    for (var i = s.pending.length - 1; i >= 0; i--) {
+    var s = S(), busy = false, st0;
+    for (st0 in s.craft) if (s.craft[st0].length) busy = true;
+    // xử lý theo thứ tự bấm (cái bấm trước xây trước)
+    for (var i = 0; i < s.pending.length; ) {
       var p = s.pending[i], def = LH.BUILDINGS[p.type];
-      if (!hasAll(def.cost)) continue;
+      if (!hasAll(def.cost)) {
+        if (!busy) {
+          // thợ đã hết việc mà vẫn thiếu: chế bù phần thiếu; không chế được thì hủy để khỏi kẹt mãi (bản 1.5)
+          var plan = quickPlan(def.cost, p);
+          if (plan && plan.length) { queuePlan(plan); busy = true; }
+          else { s.pending.splice(i, 1); toast("Thiếu nguyên liệu để xây " + def.name + ", em lấy thêm rồi bấm Xây nhanh lại nhé", "warn"); continue; }
+        }
+        i++; continue;
+      }
       s.pending.splice(i, 1);
       var c = W.canPlace(p.type, p.x, p.y);
       if (c.ok) W.place(p.type, p.x, p.y); else toast("Không đặt được " + def.name + ": " + c.reason + " (nguyên liệu đã vào kho)", "warn");
@@ -780,6 +808,8 @@
     for (var i = 0; i < bonus; i++) { var ch = W.neededLetter() || randomLetter(); giveLetter(ch, true); got.push(ch); }
     if (got.length) toast("Thưởng sẵn sàng sớm: " + got.join(" "), "good");
     if (s.endlessBuild) { s.endlessBuild = false; LH.siege.startWave(s.wave + 1); return; }
+    // nhớ lúc bấm sớm để màn thua giải thích được (bản 1.5)
+    s.readyEarly = { left: Math.round(s.buildLeft), towers: s.buildings.filter(function (b) { return LH.BUILDINGS[b.type] && LH.BUILDINGS[b.type].gun; }).length };
     toWarning("ready");
   };
   W.callWave = function () {
@@ -974,6 +1004,8 @@
   });
   function lossTip() {
     var s = S(), types = {};
+    var re = s.readyEarly;
+    if (re && re.left >= 90 && s.wave <= 1) return "Em đã bấm Sẵn sàng khi còn " + LH.fmtTime(re.left) + " để xây" + (re.towers ? "" : " mà thành chưa có tháp canh") + ". Lần sau hãy xây tháp canh quanh thành rồi mới gọi địch nhé!";
     s.enemies.forEach(function (e) { types[e.type] = (types[e.type] || 0) + 1; });
     var worst = null, n = 0; for (var k in types) if (types[k] > n) { n = types[k]; worst = k; }
     var tips = { ram: ["flame", "catapult"], siegetower: ["flame", "catapult"], shield: ["catapult", "crossbow", "trap"], wolf: ["trap", "guardpost", "fence"],
@@ -999,7 +1031,7 @@
     var s = S(), info = W.wordInfo(word);
     if (info.state === "learned") return null;
     s.pinned = word;
-    if (info.state === "ready") return { step: step, text: "Đủ chữ " + word + " rồi! Bấm nút Sổ từ (đang nháy), rồi bấm Ghép và chạm các chữ theo đúng thứ tự.", button: "bWords", target: null };
+    if (info.state === "ready") return { step: step, text: "Đủ chữ " + word + " rồi! Chạm từ " + word + " ở bảng Từ vựng (hoặc bấm Sổ từ đang nháy) để ghép.", button: "bWords", word: word, ph: "Bấm Ghép ở từ " + word + " (đang nháy), rồi chạm các chữ theo đúng thứ tự.", target: null };
     var need = {}, miss = [];
     for (var i = 0; i < word.length; i++) if (!info.have[i]) { need[word[i]] = 1; miss.push(word[i]); }
     var L = nearestOf(s.map.letters, function (l) { return !l.taken && need[l.ch]; });
@@ -1015,7 +1047,9 @@
   function computeGuide() {
     var s = S(), g;
     if (s.phase === "won" || s.phase === "lost") return null;
-    var towers = 0; s.buildings.forEach(function (b) { if (b.type === "tower") towers++; });
+    // tháp đang chờ thợ chế nguyên liệu (Xây nhanh) cũng tính, để bước hướng dẫn không lùi (bản 1.5)
+    var towers = 0, pendT = 0; s.buildings.forEach(function (b) { if (b.type === "tower") towers++; });
+    s.pending.forEach(function (p) { if (p.type === "tower") { towers++; pendT++; } });
     var c = s.core, cx = c.x + 1.5, cy = c.y + 1.5, far = LH.dist(s.hero.x, s.hero.y, cx, cy) > R.commandRadius;
     if (s.phase === "warning") return { step: 8, text: "Quân địch sắp tới từ cổng cắm cờ đỏ (mũi tên đỏ)! " + (far ? "Bấm Về thành (đang nháy) để đứng gần thành: tháp sẽ bắn nhanh hơn." : "Đứng gần thành để tháp bắn nhanh hơn nhé."), button: far ? "home" : null, target: far ? { x: cx, y: cy } : null };
     if (s.phase === "siege" || s.phase === "break") {
@@ -1033,8 +1067,10 @@
         var lackWood = s.inv.wood + s.inv.plank * 2 < 10;
         return gatherStep(6, lackWood ? "wood" : "stone", lackWood ? 10 : 4, "Cần thêm " + (lackWood ? "gỗ" : "đá") + " để xây tháp canh thứ " + (towers + 1) + ". Chạm vào " + (lackWood ? "cây" : "tảng đá") + " có mũi tên.");
       }
-      return { step: 6, text: "Xây tháp canh " + (towers + 1) + "/3: bấm Xây (đang nháy) → thẻ Khí cụ → Tháp canh → Xây nhanh. Rồi chạm một ô cỏ trong vòng nét đứt quanh thành và bấm ✓.", button: "bBuild", target: { x: cx, y: cy } };
+      return { step: 6, text: "Xây tháp canh " + (towers + 1) + "/3: bấm Xây (đang nháy).", button: "bBuild", build: "tower", tab: LH.BUILDINGS.tower.cat,
+        ph: "Bấm nút đang nháy ở Tháp canh, rồi chạm một ô cỏ trong vòng nét đứt quanh thành và bấm ✓.", target: { x: cx, y: cy } };
     }
+    if (pendT && s.phase === "build") return { step: 6, text: "Thợ đang làm nguyên liệu cho " + pendT + " tháp canh, chờ chút nhé! Tháp sẽ tự mọc lên.", button: null, target: { x: cx, y: cy } };
     if (s.phase === "build") return { step: 7, text: "Thành đã có 3 tháp canh! Bấm Sẵn sàng! (đang nháy) để gọi địch sớm và được thưởng chữ. Hoặc đi nhặt thêm chữ F E N C E để xây hàng rào.", button: "ready", target: null };
     return null;
   }
@@ -1043,6 +1079,9 @@
   var TUT_TOTAL = 17;
   LH.bus.on("harvest", function (d) { var s = S(); if (s && s.mode === "tutorial" && d && !d.auto && LH.RES[d.res]) s.tut.h[d.res] = (s.tut.h[d.res] || 0) + 1; });
   LH.bus.on("craft", function (d) { var s = S(); if (s && s.mode === "tutorial" && d) s.tut.c[d.recipe] = (s.tut.c[d.recipe] || 0) + 1; });
+  // bản 1.5: chỉ tính lần khai thác SAU khi học từ, để bước "chặt cây / đập đá / đào sét" luôn được tập (trước đó bé có thể lỡ tay đập đá)
+  var TUT_RES = { WOOD: "wood", STONE: "stone", CLAY: "clay" };
+  LH.bus.on("spell", function (d) { var s = S(); if (s && s.mode === "tutorial" && d && TUT_RES[d.word]) s.tut.h[TUT_RES[d.word]] = 0; });
   // tài nguyên thô còn thiếu để có đủ "cost" (tính qua các công thức chế)
   function rawShort(cost) {
     var s = S(), inv = {}, short = {}, k;
@@ -1073,7 +1112,9 @@
     var s = S(), info = W.coreInfo(); if (info.max) return null;
     var nm = info.next.name;
     if (!info.can && !info.quick) return tutGather(step, rawShort(info.next.cost), "Để nâng thành lên " + nm + " cần thêm nguyên liệu.");
-    return { step: step, text: "Từ " + info.next.word + " mở bản vẽ " + nm + "! Chạm vào thành (có mũi tên hồng) rồi bấm " + (info.can ? "⬆ Nâng lõi" : "⚡ Nâng nhanh") + ": thợ tự làm các phần còn thiếu và nâng thành lên " + nm + ".", button: null, target: coreTarget() };
+    var bn = info.can ? "⬆ Nâng lõi" : "⚡ Nâng nhanh";
+    return { step: step, text: "Từ " + info.next.word + " mở bản vẽ " + nm + "! Chạm vào thành (mũi tên hồng), bấm " + bn + ".", button: null, core: true,
+      ph: "Bấm " + bn + " (đang nháy): thợ tự làm phần còn thiếu rồi nâng thành lên " + nm + ".", target: coreTarget() };
   }
   function computeTutorial() {
     var s = S(), g, h = s.tut.h, c = s.tut.c;
@@ -1083,7 +1124,7 @@
     if (!h.wood) return gatherStep(2, "wood", (s.inv.wood || 0) + 3, "Từ WOOD (gỗ) giúp em chặt cây. Chạm vào cái cây có mũi tên hồng, đứng chờ một chút là có gỗ");
     if (!c.plank) {
       if (s.craft.core.length) return { step: 3, text: "Thợ đang bào ván gỗ ở thành, chờ một chút nhé!", button: null, target: coreTarget() };
-      return { step: 3, text: "Gỗ làm được ván. Bấm Chế (đang nháy), ở thẻ Bàn thợ cả chọn Ván gỗ, bấm ×1.", button: "bCraft", tab: "core", target: null };
+      return { step: 3, text: "Gỗ làm được ván. Bấm Chế (đang nháy).", button: "bCraft", tab: "core", recipe: "plank", ph: "Bấm ×1 ở Ván (đang nháy), thợ sẽ bào ván.", target: null };
     }
     if ((g = wordStep(4, "STONE"))) return g;
     if (!h.stone) return gatherStep(5, "stone", (s.inv.stone || 0) + 3, "Từ STONE (đá) giúp em đập đá. Chạm vào tảng đá có mũi tên hồng để lấy đá");
@@ -1099,13 +1140,14 @@
       var oc = LH.BUILDINGS.oven.cost;
       if (s.pending.length) return { step: 12, text: "Thợ đang chuẩn bị đá và gỗ để xây Lò nung, chờ chút nhé!", button: null, target: coreTarget() };
       if (!hasAll(oc) && !quickPlan(oc)) return tutGather(12, rawShort(oc), "Cần thêm nguyên liệu để xây Lò nung.");
-      return { step: 12, text: "Có lửa (FIRE) và bản vẽ lò (OVEN) rồi! Bấm Xây (đang nháy) → thẻ Trạm chế → Lò nung → Xây. Chạm một ô trống gần thành rồi bấm ✓.", button: "bBuild", tab: "station", target: coreTarget() };
+      return { step: 12, text: "Có lửa (FIRE) và bản vẽ lò (OVEN) rồi! Bấm Xây (đang nháy) để xây Lò nung.", button: "bBuild", tab: "station", build: "oven",
+        ph: "Bấm nút đang nháy ở Lò nung, rồi chạm một ô cỏ trong vòng nét đứt quanh thành và bấm ✓.", target: coreTarget() };
     }
     if (!c.brick) {
       if (s.craft.oven.length) return { step: 13, text: "Gạch đang nung trong lò, chờ một chút nhé!", button: null, target: null };
       var bc = LH.RECIPES.filter(function (r) { return r.id === "brick"; })[0].in;
       if (!hasAll(bc)) return tutGather(13, rawShort(bc), "Lò nung cần đất sét để làm gạch.");
-      return { step: 13, text: "Lò nung biến đất sét thành gạch. Bấm Chế (đang nháy) → thẻ Lò nung → Gạch → ×1, chờ gạch ra lò.", button: "bCraft", tab: "oven", target: null };
+      return { step: 13, text: "Lò nung biến đất sét thành gạch. Bấm Chế (đang nháy).", button: "bCraft", tab: "oven", recipe: "brick", ph: "Bấm ×1 ở Gạch (đang nháy), chờ gạch ra lò.", target: null };
     }
     if ((g = wordStep(14, "WALL"))) return g;
     if ((g = wordStep(15, "GATE"))) return g;

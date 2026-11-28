@@ -31,6 +31,22 @@ Phần hướng dẫn riêng, nút **🎓 Tập xây thành** ở đầu màn ch
 - Mai Ca (app robot) khen mỗi khi bé sang bước mới (bước 2–17).
 - Mã: `LH.TUTORIAL` trong `data.js`; `computeTutorial()`, `quickCore()`, chế độ `mode: "tutorial"` trong `world.js`; bot kiểm tra `node tools/test-tutorial.js` (chỉ làm theo khung hướng dẫn, phải tới Lâu đài).
 
+## Sửa theo lượt chơi thử vai bé 10 tuổi (bản 1.5)
+Chi tiết lượt chơi thử ở `CHOI-THU-2026-11-28.md`.
+- **Nút Sẵn sàng:** màn 1 giấu nút này cho tới khi xây đủ 3 tháp canh theo hướng dẫn. Các màn khác bấm Sẵn sàng khi còn trên 1 phút thì có bảng hỏi lại ("Em còn 4:59 để xây thành… Xây tiếp / Gọi địch"), báo luôn nếu thành chưa có tháp. Thua vì gọi địch sớm thì màn thua nói rõ lý do.
+- **Đặt công trình:** bấm Xây là màn hình tự về thành và vẽ sẵn vòng nét đứt lãnh thổ, dù nhân vật đang ở xa; câu báo lỗi đổi thành "Xa thành quá! Chọn ô trong vòng nét đứt". Đặt xong camera lại đi theo nhân vật.
+- **Giữ chữ cho từ đang cần:** khi có hướng dẫn, từ nào ghép vào sẽ lấy mất chữ của từ đang ghim thì bảng Từ vựng ghi "⏳ Để sau: ghép STONE trước", Sổ từ hiện nút "Để sau"; chạm vào chỉ báo "Khoan đã! Chữ N đang để ghép STONE".
+- **Camera nhìn trước** về phía đích hướng dẫn và tránh phần bị che ở trên (thanh chữ ghim) và dưới (khung hướng dẫn) (`LH.render.insetT`, `insetB`). Bot đo: đích ở gần mà bị che giảm từ 20% xuống 4% thời gian.
+- **Bước hướng dẫn không còn lùi** ở màn 1: tháp đang chờ thợ chế nguyên liệu được tính, có câu "Thợ đang làm nguyên liệu cho 2 tháp canh, chờ chút nhé!".
+- **Xây nhanh liền nhiều lần:** không cho đặt chồng lên ô đang chờ xây ("Thợ đang chuẩn bị xây ở đây"); mỗi công trình chờ giữ riêng phần nguyên liệu của nó; thợ hết việc mà vẫn thiếu thì tự chế bù, không được thì hủy kèm lời báo (trước đây có thể kẹt mãi).
+- **Thông báo** khi đang mở bảng thì hiện sát mép trên, không đè nội dung bảng.
+- **Hướng dẫn trong bảng:** bảng Chế, Xây, lõi thành, Sổ từ có dòng 👉 nói việc cần làm và nút cần bấm nhấp nháy (×1 ở Ván, Xây ở Lò nung, ⚡ Nâng nhanh…). Câu ở khung hướng dẫn ngắn lại.
+- **Biểu tượng Gạch** đổi thành 🔶 (cam như gạch nung) cho khác Khối đá ⬜.
+- **Bảng Chế:** hàng "⏳ Thợ đang làm" có thanh tiến độ nằm ở đầu bảng; bấm ×1 có lời báo "Thợ bắt đầu làm 1 Ván".
+- **Ghép chữ:** chạm nhanh lúc chữ còn đang bay không bị mất lần chạm nữa.
+- **Tập xây thành:** bước chặt cây, đập đá, đào sét chỉ tính lần khai thác sau khi học từ, nên bé luôn được tập đủ ba việc.
+- **Cột tài nguyên:** chạm vào ô tài nguyên thì hiện tên và số lượng (ví dụ "🔷 Thủy tinh: 2").
+
 ## Chạy thử
 - `node letterhold/serve.js` → http://localhost:5220 (hoặc chọn `letterhold` trong `.claude/launch.json`).
 - Trang thử riêng: `/dev/audio-demo.html` (nhạc, hiệu ứng), `/dev/render-preview.html` (vẽ), `/dev/ui-preview.html` (giao diện).

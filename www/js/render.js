@@ -1403,6 +1403,8 @@
   R.follow = function (on) { following = !!on; };
   // UI che mép phải (bảng từ vựng): camera đặt anh hùng giữa phần còn thấy, mũi tên mép tránh vùng che
   R.insetR = 0;
+  // bản 1.5: UI che mép trên (thanh chữ ghim) và mép dưới (khung hướng dẫn); R.placeZone: đang chọn chỗ xây thì vẽ vòng lãnh thổ
+  R.insetT = 0; R.insetB = 0; R.placeZone = false; R.lookAhead = true;
   R.isFollowing = function () { return following; };
   R.pan = function (dx, dy) { var c = R.cam; c.x -= dx / c.zoom; c.y -= dy / c.zoom; following = false; clampCam(); };
   R.zoomAt = function (f, sx, sy) {
@@ -1438,7 +1440,15 @@
   function updateCamera(dt, S) {
     var c = R.cam, h = S.hero;
     if (following && h && typeof h.x === "number") {
-      var tx = (h.x - h.y) * HW + (R.insetR / 2) / c.zoom, ty = (h.x + h.y) * HH - hAt(h.x, h.y) * HZ, k = Math.min(1, dt * 5);
+      var hx = (h.x - h.y) * HW, hy = (h.x + h.y) * HH - hAt(h.x, h.y) * HZ, ox = 0, oy = 0;
+      // bản 1.5: nhìn trước về phía đích hướng dẫn (tối đa ~1/3 phần màn còn thấy) để đích không nằm sau khung
+      var gt = S.guide && S.guide.target;
+      if (gt && R.lookAhead) {
+        var gx = (gt.x - gt.y) * HW, gy = (gt.x + gt.y) * HH - hAt(Math.floor(gt.x), Math.floor(gt.y)) * HZ;
+        var mx = 0.34 * (W - R.insetR) / c.zoom, my = 0.32 * Math.max(60, H - R.insetT - R.insetB) / c.zoom;
+        ox = clamp((gx - hx) * 0.7, -mx, mx); oy = clamp((gy - hy) * 0.7, -my, my);
+      }
+      var tx = hx + ox + (R.insetR / 2) / c.zoom, ty = hy + oy + ((R.insetB - R.insetT) / 2) / c.zoom, k = Math.min(1, dt * 5);
       c.x += (tx - c.x) * k; c.y += (ty - c.y) * k;
     }
     clampCam();
@@ -1560,7 +1570,7 @@
     ctx.moveTo(bx, by); ctx.lineTo(bx + HW, by + HH); ctx.lineTo(bx, by + TH); ctx.lineTo(bx - HW, by + HH); ctx.closePath();
   }
   function drawGhostZone(S) {
-    var g = R.ghost; if (!g || !curMap.base) return;
+    var g = R.ghost; if (!curMap.base) return;
     var e = territoryEdges(S), i;
     ctx.lineWidth = 3; ctx.strokeStyle = "rgba(255,255,255,0.85)";
     if (ctx.setLineDash) ctx.setLineDash([10, 7]);
@@ -1570,6 +1580,7 @@
     ctx.stroke();
     if (ctx.setLineDash) ctx.setLineDash(EMPTY);
     ctx.lineWidth = 6; ctx.strokeStyle = "rgba(255,220,80,0.25)"; ctx.stroke();
+    if (!g) return;
     var def = LH.BUILDINGS[g.type], s = g.type === "core" ? 3 : def ? def.size : 1;
     ctx.beginPath();
     for (var yy = 0; yy < s; yy++) for (var xx = 0; xx < s; xx++) diamondPath(g.x + xx, g.y + yy);
@@ -1877,8 +1888,8 @@
   // Lớp màn hình: hoàng hôn, mũi tên mép, chữ bay về túi
   // ======================================================================
   function edgeArrow(sx, sy, spr, label) {
-    var vw = W - R.insetR, cx = vw / 2, cy = H / 2, dx = sx - cx, dy = sy - cy;
-    var m = 34, kx = Math.abs(dx) > 0.01 ? (vw / 2 - m) / Math.abs(dx) : 1e9, ky = Math.abs(dy) > 0.01 ? (H / 2 - m) / Math.abs(dy) : 1e9;
+    var vw = W - R.insetR, vh = Math.max(80, H - R.insetT - R.insetB), cx = vw / 2, cy = R.insetT + vh / 2, dx = sx - cx, dy = sy - cy;
+    var m = 34, kx = Math.abs(dx) > 0.01 ? (vw / 2 - m) / Math.abs(dx) : 1e9, ky = Math.abs(dy) > 0.01 ? (vh / 2 - m) / Math.abs(dy) : 1e9;
     var k = Math.min(kx, ky), ax = cx + dx * k, ay = cy + dy * k, ang = Math.atan2(dy, dx);
     var pulse = 1 + 0.08 * Math.sin(time * 6);
     var cs = Math.cos(ang) * dpr * pulse, sn = Math.sin(ang) * dpr * pulse;
@@ -1910,7 +1921,7 @@
     if (arrowL && !arrowL.taken) {
       var lx = tc(arrowL.x), ly = tc(arrowL.y); toW(lx, ly);
       var sx = (_wx - c.x) * c.zoom + W / 2, sy = (_wy - 20 - c.y) * c.zoom + H / 2;
-      if (sx < 10 || sx > W - 10 - R.insetR || sy < 10 || sy > H - 10) edgeArrow(sx, sy, spMisc("arrowGuide"), spLetter(arrowL.ch));
+      if (sx < 10 || sx > W - 10 - R.insetR || sy < 10 + R.insetT || sy > H - 10 - R.insetB) edgeArrow(sx, sy, spMisc("arrowGuide"), spLetter(arrowL.ch));
     }
     // hướng dẫn màn 1: mũi tên tới đích của bước hiện tại (tổng đạo diễn thêm)
     var gt = S.guide && S.guide.target;
@@ -1935,7 +1946,7 @@
           ctx.restore();
         }
       }
-      if (gx0 < 10 || gx0 > W - 10 - R.insetR || gy0 < 10 || gy0 > H - 10) { setScreen(); edgeArrow(gx0, gy0, spMisc("arrowGuide"), null); }
+      if (gx0 < 10 || gx0 > W - 10 - R.insetR || gy0 < 10 + R.insetT || gsy > H - 6 - R.insetB) { setScreen(); edgeArrow(gx0, gy0, spMisc("arrowGuide"), null); }
       else {
         // vòng sáng nhấp nháy dưới chân đích
         var pr = (1 + 0.14 * Math.sin(time * 6)) * 34 * zk;
@@ -2001,7 +2012,7 @@
     drawAnimTerrain(dt);
     gather(S, dt);
     drawFlatBuildings(S);
-    if (R.ghost) drawGhostZone(S);
+    if (R.ghost || R.placeZone) drawGhostZone(S);
     // (2) bóng
     drawShadows();
     // (3) thực thể mặt đất theo x + y

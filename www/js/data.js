@@ -20,7 +20,7 @@ LH.RES = {
 LH.MAT = {
   plank:  { name: "Ván",        icon: "📦" },
   block:  { name: "Khối đá",    icon: "⬜" },
-  brick:  { name: "Gạch",       icon: "🔲" },
+  brick:  { name: "Gạch",       icon: "🔶" },
   glass:  { name: "Thủy tinh",  icon: "🔷" },
   steel:  { name: "Thép",       icon: "🔩" },
   gear:   { name: "Bánh răng",  icon: "⚙" },
